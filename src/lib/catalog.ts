@@ -157,7 +157,8 @@ const hasAnyTag = (t: PublishedTrack, selected: readonly string[]) => (t.tags ??
 
 /** Tag del catalogo pubblicato, per scegliere la musica del Party (vuoto senza catalogo). */
 export async function gameTags(signal?: AbortSignal): Promise<TagIndex> {
-  const catalog = await loadPublished(signal);
+  // Aprendo la Regia si ricontrolla sempre: un catalogo appena pubblicato si vede subito.
+  const catalog = await loadPublished(signal, true);
   const tracks = catalog?.tracks ?? [];
   const map = new Map<string, GameTag>();
   for (const t of tracks) {

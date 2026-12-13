@@ -189,7 +189,9 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
     setMessage(null);
     try {
       const result = await publish(artists);
-      setMessage(`Pubblicati ${result.tracks} brani di ${result.artists} artisti.`);
+      setMessage(
+        `Pubblicati ${result.tracks} brani di ${result.artists} artisti. La Regia del Party li vede subito; il resto del gioco entro 5 minuti.`,
+      );
       setMeta(await loadMeta());
     } catch (err) {
       setMessage(`Pubblicazione non riuscita: ${err instanceof Error ? err.message : String(err)}`);

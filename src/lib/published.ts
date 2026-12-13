@@ -48,7 +48,8 @@ export interface PublishedMeta {
 }
 
 const CACHE_KEY = 'icu:published:v1';
-const CHECK_EVERY = 60 * 60 * 1000;
+/** Ogni quanto ricontrollare se c'è una versione nuova (una lettura del solo «meta»). */
+const CHECK_EVERY = 5 * 60 * 1000;
 
 export const PUBLISHED_COLLECTION = 'published';
 export const META_DOC = 'meta';
@@ -137,11 +138,11 @@ async function refresh(cached: CacheEntry | null): Promise<PublishedCatalog | nu
  * La richiesta di rete è condivisa fra tutti i chiamanti, quindi non usa il loro
  * AbortSignal: se il primo componente si smonta, gli altri la ricevono comunque.
  */
-export async function loadPublished(signal?: AbortSignal): Promise<PublishedCatalog | null> {
+export async function loadPublished(signal?: AbortSignal, fresh = false): Promise<PublishedCatalog | null> {
   void signal;
-  if (memory) return memory;
+  if (memory && !fresh) return memory;
   const cached = readJSON(CACHE_KEY, isCacheEntry);
-  if (cached && Date.now() - cached.checkedAt < CHECK_EVERY) return (memory = cached.catalog);
+  if (!fresh && cached && Date.now() - cached.checkedAt < CHECK_EVERY) return (memory = cached.catalog);
   pending ??= refresh(cached)
     .catch(() => cached?.catalog ?? null)
     .finally(() => {
