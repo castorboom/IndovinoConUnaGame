@@ -6,7 +6,7 @@ import type { AdminArtist, AdminTrack, MatchQuality } from './store';
 
 /**
  * INSERT: aggiunge solo i brani nuovi; quelli già in catalogo non si toccano
- *         (ricevono solo il tema della lista).
+ *         (ricevono solo il tag della lista, se indicato).
  * UPSERT: aggiunge i nuovi e aggiorna anno, difficoltà e tag di quelli
  *         esistenti con i valori presenti nel CSV (le celle vuote non cancellano).
  */
@@ -93,18 +93,22 @@ export function matchSpotifyOnItunes(sp: SpotifyTrack, results: Track[]): { trac
   return fallback ? { track: fallback.track, match: 'uncertain' } : null;
 }
 
-function withTheme(track: AdminTrack, theme: string): AdminTrack {
-  return theme && !track.themes.includes(theme) ? { ...track, themes: [...track.themes, theme] } : track;
+/** Il tag della lista (es. il nome del file), aggiunto a tutte le righe importate. */
+function withTheme(track: AdminTrack, listTag: string): AdminTrack {
+  const tag = listTag.trim().toLowerCase();
+  return tag && !track.tags.includes(tag) ? { ...track, tags: [...track.tags, tag] } : track;
 }
 
 function withRow(track: AdminTrack, row: CsvRow, theme: string, overwrite: boolean): AdminTrack {
-  return {
+  return withTheme(
+    {
     ...track,
     year: overwrite && row.year ? row.year : (track.year ?? row.year),
     difficulty: overwrite && row.difficulty ? row.difficulty : (track.difficulty ?? row.difficulty),
     tags: overwrite && row.tags.length ? row.tags : track.tags.length ? track.tags : row.tags,
-    themes: theme && !track.themes.includes(theme) ? [...track.themes, theme] : track.themes,
-  };
+    },
+    theme,
+  );
 }
 
 /**

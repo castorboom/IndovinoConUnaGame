@@ -62,19 +62,20 @@ function Options({
   onPick?: (index: number) => void;
 }) {
   return (
-    <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+    // Sempre 2×2: su TV le 4 risposte devono stare tutte nello schermo.
+    <ul className="grid grid-cols-2 gap-[1.5vmin]">
       {options.map((label, i) => {
         const body = (
           <>
-            <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-black/25 text-2xl font-black">
-              {LETTERS[i]}
+            <span className="flex size-[2em] flex-none items-center justify-center rounded-xl bg-black/25 font-black">{LETTERS[i]}</span>
+            <span className="line-clamp-2 min-w-0 flex-1 leading-tight [overflow-wrap:anywhere]" title={label}>
+              {label}
             </span>
-            <span>{label}</span>
-            {correct === i && <span className="ml-auto text-3xl">✓</span>}
-            {correct === undefined && picked === i && <span className="ml-auto text-base">la tua risposta</span>}
+            {correct === i && <span className="flex-none text-[1.4em]">✓</span>}
+            {correct === undefined && picked === i && <span className="flex-none text-sm">la tua risposta</span>}
           </>
         );
-        const look = `flex w-full items-center gap-4 rounded-2xl p-4 text-left text-xl font-bold transition ${OPTION_COLORS[i] ?? ''} ${
+        const look = `flex h-full min-h-[3.5em] w-full items-center gap-3 rounded-2xl px-[1.6vmin] py-[1.2vmin] text-left text-xl font-bold transition ${OPTION_COLORS[i] ?? ''} ${
           (correct !== undefined && correct !== i) || (correct === undefined && picked != null && picked !== i) ? 'opacity-25' : ''
         } ${correct === i || (correct === undefined && picked === i) ? 'ring-4 ring-white' : ''}`;
         return (
@@ -150,7 +151,7 @@ export function ScreenView({ snap, onKick, onPick, picked }: ScreenViewProps) {
 
   if (snap.phase === 'lobby' && snap.mode === 'online') {
     return (
-      <div className="grid flex-grow items-center gap-8 md:grid-cols-[auto_1fr]">
+      <div className="grid flex-grow items-center gap-8 landscape:grid-cols-[auto_1fr]">
         <section className="flex flex-col items-center text-center">
           <p className="text-xl text-line">Inquadra il QR oppure vai su</p>
           <p className="text-2xl font-bold">{location.host}/party</p>
@@ -195,10 +196,10 @@ export function ScreenView({ snap, onKick, onPick, picked }: ScreenViewProps) {
             {snap.answered ?? 0}/{snap.players.length} risposte
           </p>
         </div>
-        <div className="flex flex-grow flex-col items-center justify-center gap-4">
-          <Equalizer className="h-32 text-brand-light" />
+        <div className="flex min-h-0 flex-grow flex-col items-center justify-center gap-[1.5vmin]">
+          <Equalizer className="h-[12vmin] text-brand-light" />
           <p className="text-3xl font-bold">Che canzone è?</p>
-          <p className="text-6xl font-black text-brand-light tabular-nums">{points(elapsed * 1000, 1)}</p>
+          <p className="text-5xl font-black text-brand-light tabular-nums">{points(elapsed * 1000, 1)}</p>
         </div>
         <div className="h-4 overflow-hidden rounded-full bg-mg" aria-hidden="true">
           <div className="h-full bg-brand-light transition-[width] duration-200 ease-linear" style={{ width: `${left * 100}%` }} />
@@ -211,7 +212,7 @@ export function ScreenView({ snap, onKick, onPick, picked }: ScreenViewProps) {
   if (snap.phase === 'question') {
     const step = snap.step ?? 0;
     return (
-      <div className="grid flex-grow items-start gap-8 md:grid-cols-[3fr_2fr]">
+      <div className="grid flex-grow items-start gap-8 landscape:grid-cols-[3fr_2fr]">
         <section className="flex h-full flex-col gap-6">
           {heading}
           <div className="flex flex-grow flex-col items-center justify-center gap-4 text-center">
@@ -243,7 +244,7 @@ export function ScreenView({ snap, onKick, onPick, picked }: ScreenViewProps) {
   if (snap.phase === 'reveal' && snap.reveal) {
     const r = snap.reveal;
     return (
-      <div className="grid flex-grow items-start gap-8 md:grid-cols-2">
+      <div className="grid flex-grow items-start gap-8 landscape:grid-cols-2">
         <section className="flex flex-col gap-5">
           <div className="flex items-center gap-5">
             {r.artwork && <img src={r.artwork} alt="" width="200" height="200" referrerPolicy="no-referrer" className="h-44 w-44 animate-pop rounded-2xl" />}

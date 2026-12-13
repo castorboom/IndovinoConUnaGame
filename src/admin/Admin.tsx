@@ -202,7 +202,7 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
   const all = artists.flatMap((a) => a.tracks);
   const pending = all.filter((t) => t.status === 'pending').length;
   const approved = artists.filter((a) => a.enabled).reduce((n, a) => n + a.tracks.filter((t) => t.status === 'approved').length, 0);
-  const themes = new Set(all.flatMap((t) => t.themes)).size;
+  const tagCount = new Set(all.flatMap((t) => t.tags)).size;
   const unpublished = artists.some((a) => a.updatedAt > (meta?.version ?? 0));
 
   return (
@@ -241,7 +241,7 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
             Interrompi
           </button>
         )}
-        <span className="text-sm text-line">{themes ? `${themes} temi Party` : ''}</span>
+        <span className="text-sm text-line">{tagCount ? `${tagCount} tag` : ''}</span>
       </section>
       {busy && <p aria-live="polite">{busy}</p>}
       {message && (
@@ -308,12 +308,12 @@ function Catalog({
   const [theme, setTheme] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [newArtist, setNewArtist] = useState('');
-  const themes = useMemo(() => [...new Set(artists.flatMap((a) => a.tracks.flatMap((t) => t.themes)))].sort(), [artists]);
+  const themes = useMemo(() => [...new Set(artists.flatMap((a) => a.tracks.flatMap((t) => t.tags)))].sort(), [artists]);
   const q = filter.trim().toLowerCase();
   const shown = artists.filter(
     (a) =>
       (!q || a.name.toLowerCase().includes(q) || a.tracks.some((t) => t.title.toLowerCase().includes(q))) &&
-      (!theme || a.tracks.some((t) => t.themes.includes(theme))),
+      (!theme || a.tracks.some((t) => t.tags.includes(theme))),
   );
 
   return (
@@ -347,7 +347,7 @@ function Catalog({
         />
         {themes.length > 0 && (
           <select className="rounded-lg bg-surface px-3 py-2 ring-1 ring-mg" value={theme} onChange={(e) => setTheme(e.target.value)}>
-            <option value="">Tutti i temi</option>
+            <option value="">Tutti i tag</option>
             {themes.map((t) => (
               <option key={t}>{t}</option>
             ))}
@@ -392,7 +392,7 @@ function ArtistRow({
   const count = (s: TrackStatus) => artist.tracks.filter((t) => t.status === s).length;
   const setTrack = (next: AdminTrack) => onChange({ ...artist, tracks: artist.tracks.map((t) => (t.id === next.id ? next : t)) });
   const visible = artist.tracks.filter(
-    (t) => (!theme || t.themes.includes(theme)) && (!highlight || artist.name.toLowerCase().includes(highlight) || t.title.toLowerCase().includes(highlight)),
+    (t) => (!theme || t.tags.includes(theme)) && (!highlight || artist.name.toLowerCase().includes(highlight) || t.title.toLowerCase().includes(highlight)),
   );
 
   return (

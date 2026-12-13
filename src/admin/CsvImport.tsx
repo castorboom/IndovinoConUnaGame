@@ -93,7 +93,7 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
     const themed = chosen.filter((a) => a.kind === 'theme-only').length;
     setResult(
       `Import completato: ${inserted} nuovi (da rivedere), ${updated} aggiornati, ${themed} già presenti` +
-        (theme.trim() ? ` aggiunti al tema «${theme.trim()}».` : '.'),
+        (theme.trim() ? `; a tutti è stato aggiunto il tag «${theme.trim().toLowerCase()}».` : '.'),
     );
     onImported(saved);
     setStep('done');
@@ -127,7 +127,7 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
           <label className="grid gap-1">
             <span className="font-semibold">Carica un file CSV</span>
             <span className="text-sm text-line">
-              Da Excel: File → Salva con nome → «CSV (delimitato dal separatore di elenco)». Il nome del file diventa il tema.
+              Da Excel: File → Salva con nome → «CSV (delimitato dal separatore di elenco)». Il nome del file viene proposto come tag della lista.
             </span>
             <input
               type="file"
@@ -201,10 +201,10 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
           </div>
 
           <label className="grid gap-1">
-            <span className="font-semibold">Tema del Party</span>
+            <span className="font-semibold">Tag per tutte le righe (facoltativo)</span>
             <input
               className="rounded-lg bg-bg px-3 py-2 ring-1 ring-mg"
-              placeholder="Es. Anni 80 (vuoto = nessun tema)"
+              placeholder="Es. anni 80 — nel Party si sceglie la musica per tag"
               value={theme}
               onChange={(e) => setTheme(e.target.value)}
             />
@@ -216,7 +216,7 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
               <input type="radio" name="mode" checked={mode === 'insert'} onChange={() => setMode('insert')} />
               <span>
                 <strong>INSERT</strong> — aggiunge solo i brani nuovi; quelli già in catalogo restano come sono (ricevono solo il
-                tema).
+                tag della lista).
               </span>
             </label>
             <label className="flex gap-2">
