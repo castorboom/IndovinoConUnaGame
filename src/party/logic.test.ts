@@ -85,3 +85,25 @@ describe('validazione dei dati remoti', () => {
     expect(parseState({ phase: 'question', round: 0, total: 5, options: ['a', 1] })?.options).toBeUndefined();
   });
 });
+
+describe('modalità in presenza e Schermo', () => {
+  it('assegna più punti a chi indovina prima', async () => {
+    const { stepPoints, stepSeconds } = await import('./logic');
+    expect([0, 1, 5].map(stepSeconds)).toEqual([1, 2, 30]);
+    expect([0, 1, 5, 99].map(stepPoints)).toEqual([6, 5, 1, 1]);
+  });
+  it('valida le istantanee ricevute dallo Schermo', async () => {
+    const { parseSnapshot } = await import('./logic');
+    const base = { mode: 'offline', phase: 'question', round: 0, total: 5, players: [], screenAudio: true };
+    expect(parseSnapshot(JSON.stringify(base))).toMatchObject({ mode: 'offline', phase: 'question', screenAudio: true });
+    expect(parseSnapshot('non json')).toBeNull();
+    expect(parseSnapshot({ ...base, mode: 'altro' })).toBeNull();
+    expect(parseSnapshot('x'.repeat(20000))).toBeNull();
+    const audio = { id: 'a', limit: 99, playing: true };
+    expect(parseSnapshot({ ...base, audio: { ...audio, src: 'https://evil.example/a.mp3' } })?.audio).toBeUndefined();
+    expect(parseSnapshot({ ...base, audio: { ...audio, src: 'https://audio-ssl.itunes.apple.com/a.m4a' } })?.audio).toMatchObject({ limit: 30 });
+    expect(parseSnapshot({ ...base, code: 'abcd' })?.code).toBeUndefined();
+    expect(parseSnapshot({ ...base, code: 'ABCD' })?.code).toBe('ABCD');
+    expect(parseSnapshot({ ...base, players: [{ id: 'p', name: 'x'.repeat(40) }, null] })?.players).toEqual([]);
+  });
+});

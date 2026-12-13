@@ -10,9 +10,9 @@ test('gioco classico: ascolto, tentativi, vittoria e statistiche', async ({ cont
   await expect(page.getByRole('button', { name: 'Conferma' })).toBeDisabled();
 
   // Al primo tentativo si ascolta un solo secondo, poi la riproduzione si ferma da sola.
-  await page.getByRole('button', { name: 'Avvia' }).click();
-  await expect(page.getByRole('button', { name: 'Ferma' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Avvia' })).toBeVisible({ timeout: 4000 });
+  await page.getByRole('button', { name: 'Avvia', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Ferma', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Avvia', exact: true })).toBeVisible({ timeout: 4000 });
 
   await page.getByRole('button', { name: 'Salta' }).click();
   await expect(page.getByText('SALTATO')).toBeVisible();

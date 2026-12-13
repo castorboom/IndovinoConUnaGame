@@ -1,12 +1,18 @@
 import { signInAnonymously } from 'firebase/auth';
 import { get, onValue, ref, remove, serverTimestamp, set, update } from 'firebase/database';
 import { useEffect, useState } from 'react';
-import { auth, db } from './firebase';
+import { auth, db as maybeDb } from './firebase';
 import { makeCode, type Reveal, type Score } from './logic';
 
-const roomRef = (code: string, path = '') => ref(db, `rooms/${code}${path ? `/${path}` : ''}`);
+function database() {
+  if (!maybeDb) throw new Error('Firebase non configurato');
+  return maybeDb;
+}
+
+const roomRef = (code: string, path = '') => ref(database(), `rooms/${code}${path ? `/${path}` : ''}`);
 
 export async function signIn(): Promise<string> {
+  if (!auth) throw new Error('Firebase non configurato');
   await auth.authStateReady();
   const user = auth.currentUser ?? (await signInAnonymously(auth)).user;
   return user.uid;
@@ -81,6 +87,11 @@ export function kickPlayer(code: string, uid: string): Promise<void> {
   return update(roomRef(code), { [`players/${uid}`]: null, [`scores/${uid}`]: null });
 }
 
+/** Istantanea (JSON) di ciò che deve mostrare lo Schermo collegato tramite codice. */
+export function publishScreen(code: string, json: string): Promise<void> {
+  return set(roomRef(code, 'screen'), json);
+}
+
 export function closeRoom(code: string): Promise<void> {
   return remove(roomRef(code));
 }
@@ -122,9 +133,9 @@ export function useRoomValue<T>(code: string | null, path: string | null, parse:
   const key = code && path !== null ? `${code}/${path}` : null;
   const [snap, setSnap] = useState<{ key: string; value: T } | null>(null);
   useEffect(() => {
-    if (!key) return;
+    if (!key || !maybeDb) return;
     return onValue(
-      ref(db, `rooms/${key}`),
+      ref(maybeDb, `rooms/${key}`),
       (s) => setSnap({ key, value: parse(s.val()) }),
       () => setSnap({ key, value: parse(null) }),
     );
@@ -135,14 +146,13 @@ export function useRoomValue<T>(code: string | null, path: string | null, parse:
 /** Differenza (ms) tra l'orologio del server e quello locale. */
 export function useServerOffset(): number {
   const [offset, setOffset] = useState(0);
-  useEffect(
-    () =>
-      onValue(ref(db, '.info/serverTimeOffset'), (s) => {
-        const value: unknown = s.val();
-        setOffset(typeof value === 'number' ? value : 0);
-      }),
-    [],
-  );
+  useEffect(() => {
+    if (!maybeDb) return;
+    return onValue(ref(maybeDb, '.info/serverTimeOffset'), (s) => {
+      const value: unknown = s.val();
+      setOffset(typeof value === 'number' ? value : 0);
+    });
+  }, []);
   return offset;
 }
 

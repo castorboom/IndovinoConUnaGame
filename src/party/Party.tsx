@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { PhoneIcon, TvIcon } from '../components/icons';
+import { CastIcon, PhoneIcon, TvIcon } from '../components/icons';
 import { Link } from '../lib/router';
 import { cleanCode } from './logic';
 import { Notice, Screen } from './ui';
@@ -7,6 +7,7 @@ import { Notice, Screen } from './ui';
 // Importati in modo dinamico: se Firebase non è configurato non viene nemmeno inizializzato.
 const Host = lazy(() => import('./Host'));
 const Player = lazy(() => import('./Player'));
+const ScreenPage = lazy(() => import('./Screen'));
 
 const configured = Boolean(import.meta.env.VITE_FIREBASE_API_KEY && import.meta.env.VITE_FIREBASE_DATABASE_URL);
 
@@ -24,7 +25,9 @@ function Landing() {
           <TvIcon width="44" height="44" className="flex-none" />
           <span>
             <span className="block text-xl font-bold">Ospita una partita</span>
-            <span className="block text-sm opacity-90">Apri qui su TV, iPad o computer: sarà lo schermo di tutti.</span>
+            <span className="block text-sm opacity-90">
+              Online a risposta multipla, oppure in presenza con te come presentatore. Si proietta con Cast e AirPlay.
+            </span>
           </span>
         </Link>
         <Link href="/party/play" className="flex items-center gap-4 rounded-2xl bg-surface p-5 ring-1 ring-mg transition hover:brightness-125">
@@ -32,6 +35,13 @@ function Landing() {
           <span>
             <span className="block text-xl font-bold">Partecipa</span>
             <span className="block text-sm text-line">Inserisci il codice che vedi sullo schermo o inquadra il QR.</span>
+          </span>
+        </Link>
+        <Link href="/party/screen" className="flex items-center gap-4 rounded-2xl bg-surface p-5 ring-1 ring-mg transition hover:brightness-125">
+          <CastIcon width="44" height="44" className="flex-none" />
+          <span>
+            <span className="block text-xl font-bold">Schermo</span>
+            <span className="block text-sm text-line">La vista per il pubblico, da aprire sul dispositivo collegato alla TV.</span>
           </span>
         </Link>
       </div>
@@ -46,16 +56,25 @@ function Landing() {
 export default function Party({ path }: { path: string }) {
   const [, , section = '', param = ''] = path.split('/');
   if (!section) return <Landing />;
-  if (!configured) {
+  // Senza server di gioco restano la Regia in presenza e lo Schermo nella stessa finestra/browser.
+  if (!configured && section === 'play') {
     return (
       <Screen>
-        <Notice>La modalità Party non è configurata: mancano le variabili VITE_FIREBASE_*.</Notice>
+        <Notice>La modalità online non è configurata: mancano le variabili VITE_FIREBASE_*.</Notice>
       </Screen>
     );
   }
   return (
     <Suspense fallback={<p className="m-6 text-center">Caricamento…</p>}>
-      {section === 'host' ? <Host /> : section === 'play' ? <Player initialCode={cleanCode(param)} /> : <Landing />}
+      {section === 'host' ? (
+        <Host />
+      ) : section === 'play' ? (
+        <Player initialCode={cleanCode(param)} />
+      ) : section === 'screen' ? (
+        <ScreenPage initialCode={cleanCode(param)} />
+      ) : (
+        <Landing />
+      )}
     </Suspense>
   );
 }

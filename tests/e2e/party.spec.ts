@@ -14,6 +14,7 @@ test('party: host su TV, due giocatori, partita completa', async ({ browser }) =
 
   host.on('dialog', (dialog) => void dialog.accept());
   await host.goto('/party/host');
+  await host.getByRole('button', { name: /^Online/ }).click();
   await host.getByRole('button', { name: '5', exact: true }).click();
   await host.getByRole('button', { name: 'Crea la stanza' }).click();
   const code = (await host.getByTestId('room-code').innerText()).trim();
@@ -95,7 +96,7 @@ test('party: host su TV, due giocatori, partita completa', async ({ browser }) =
   await expect(anna.getByText('Sei dentro!')).toBeVisible();
   await host.getByRole('button', { name: 'Rimuovi Bea' }).click();
   await expect(bea.getByText('Non sei più in questa stanza')).toBeVisible();
-  await host.getByRole('button', { name: 'Chiudi la stanza' }).click();
+  await host.getByRole('button', { name: 'Chiudi la partita' }).click();
   await expect(anna.getByText('La stanza è stata chiusa')).toBeVisible();
 
   expect(problems).toEqual([]);

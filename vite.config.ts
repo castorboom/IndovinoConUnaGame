@@ -95,6 +95,7 @@ export default defineConfig(({ mode }) => {
           shortcuts: [
             { name: 'Ospita un Party', url: '/party/host' },
             { name: 'Partecipa a un Party', url: '/party/play' },
+            { name: 'Schermo per la TV', url: '/party/screen' },
           ],
         },
         workbox: {

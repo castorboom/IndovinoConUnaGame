@@ -31,7 +31,7 @@ export class CatalogError extends Error {
 
 const ARTIST_SET = new Set(ARTISTS.map(normalize));
 
-function httpsUrl(value: unknown, hosts: readonly string[]): string | null {
+export function httpsUrl(value: unknown, hosts: readonly string[]): string | null {
   if (typeof value !== 'string') return null;
   try {
     const url = new URL(value);

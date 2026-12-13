@@ -1,4 +1,4 @@
-import { CatalogError, isTrack, sameSong, trackLabel, type Track } from '../lib/catalog';
+import { CatalogError, httpsUrl, isTrack, sameSong, trackLabel, type Track } from '../lib/catalog';
 import { shuffle, type Rng } from '../lib/rng';
 import { isRecord } from '../lib/text';
 
@@ -229,4 +229,105 @@ export function isRound(value: unknown): value is Round {
     value.options.every((o) => typeof o === 'string') &&
     num(value.correct)
   );
+}
+
+// ---- Modalità «in presenza» --------------------------------------------------
+
+/** Secondi ascoltabili a ogni passo, come nel gioco classico. */
+export const STEPS = [1, 2, 4, 8, 16, 30] as const;
+/** Punti per chi indovina al passo i: prima si indovina, più si guadagna. */
+export const STEP_POINTS = [6, 5, 4, 3, 2, 1] as const;
+export const stepSeconds = (step: number): number => STEPS[Math.min(Math.max(step, 0), STEPS.length - 1)] ?? 30;
+export const stepPoints = (step: number): number => STEP_POINTS[Math.min(Math.max(step, 0), STEP_POINTS.length - 1)] ?? 1;
+
+// ---- Schermo proiettato -------------------------------------------------------
+
+export type PartyMode = 'online' | 'offline';
+
+export interface ScreenPlayer {
+  id: string;
+  name: string;
+  avatar: string;
+  score: number;
+  delta: number;
+  streak: number;
+  position: number;
+}
+
+export interface ScreenAudio {
+  /** Cambia a ogni nuovo ascolto. */
+  id: string;
+  src: string;
+  /** Secondi da riprodurre. */
+  limit: number;
+  playing: boolean;
+}
+
+/**
+ * Tutto ciò che lo Schermo deve mostrare. Lo produce la Regia e viaggia su
+ * BroadcastChannel, Presentation API (Cast) o database: mai la risposta esatta
+ * prima della rivelazione.
+ */
+export interface ScreenSnapshot {
+  mode: PartyMode;
+  phase: Phase;
+  code?: string;
+  round: number;
+  total: number;
+  players: ScreenPlayer[];
+  options?: string[];
+  answered?: number;
+  step?: number;
+  reveal?: Reveal & { winner?: string };
+  audio?: ScreenAudio;
+  /** true = l'audio deve uscire dallo Schermo (e non dal dispositivo della Regia). */
+  screenAudio: boolean;
+}
+
+export function toScreenPlayers(rows: readonly Rank[]): ScreenPlayer[] {
+  return rows.slice(0, 30).map((r) => ({ id: r.uid, name: r.name, avatar: r.avatar, score: r.score, delta: r.delta, streak: r.streak, position: r.position }));
+}
+
+function parseScreenPlayer(v: unknown): ScreenPlayer | null {
+  if (!isRecord(v) || !str(v.id, 128) || !str(v.name, 16) || !str(v.avatar, 8)) return null;
+  if (!num(v.score) || !num(v.delta) || !num(v.streak) || !num(v.position)) return null;
+  return { id: v.id, name: v.name, avatar: v.avatar, score: v.score, delta: v.delta, streak: v.streak, position: v.position };
+}
+
+/** Valida un'istantanea ricevuta (oggetto o JSON): la sorgente non è fidata. */
+export function parseSnapshot(input: unknown): ScreenSnapshot | null {
+  let v: unknown = input;
+  if (typeof input === 'string') {
+    if (input.length > 12000) return null;
+    try {
+      v = JSON.parse(input);
+    } catch {
+      return null;
+    }
+  }
+  if (!isRecord(v) || (v.mode !== 'online' && v.mode !== 'offline')) return null;
+  if (!str(v.phase, 10) || !PHASES.includes(v.phase) || !num(v.round) || !num(v.total) || !Array.isArray(v.players)) return null;
+  const snap: ScreenSnapshot = {
+    mode: v.mode,
+    phase: v.phase as Phase,
+    round: v.round,
+    total: v.total,
+    players: v.players.slice(0, 30).map(parseScreenPlayer).filter((p): p is ScreenPlayer => p !== null),
+    screenAudio: v.screenAudio === true,
+  };
+  if (str(v.code, CODE_LENGTH) && cleanCode(v.code) === v.code && v.code.length === CODE_LENGTH) snap.code = v.code;
+  if (Array.isArray(v.options) && v.options.length === 4 && v.options.every((o) => str(o, 160))) snap.options = v.options as string[];
+  if (num(v.answered)) snap.answered = v.answered;
+  if (num(v.step)) snap.step = v.step;
+  const r = v.reveal;
+  if (isRecord(r) && num(r.correct) && str(r.title, 200) && str(r.artist, 200)) {
+    snap.reveal = { correct: r.correct, title: r.title, artist: r.artist, artwork: safeArtwork(r.artwork) };
+    if (str(r.winner, 16)) snap.reveal.winner = r.winner;
+  }
+  const a = v.audio;
+  if (isRecord(a) && str(a.id, 40) && num(a.limit)) {
+    const src = httpsUrl(a.src, ['apple.com', 'mzstatic.com']);
+    if (src) snap.audio = { id: a.id, src, limit: Math.min(Math.max(a.limit, 0), 30), playing: a.playing === true };
+  }
+  return snap;
 }

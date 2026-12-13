@@ -17,12 +17,13 @@ export const firebaseConfigured = Boolean(config.apiKey && config.databaseURL &&
 // Solo WebSocket: il long-polling richiederebbe di allentare la CSP.
 forceWebSockets();
 
-const app = initializeApp(config);
-export const db = getDatabase(app);
+// Senza configurazione resta disponibile la sola modalità «in presenza».
+const app = firebaseConfigured ? initializeApp(config) : null;
+export const db = app ? getDatabase(app) : null;
 /** Accesso anonimo: ogni dispositivo ha un'identità che le regole del database possono verificare. */
-export const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
+export const auth = app ? initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] }) : null;
 
-if (env.VITE_FIREBASE_EMULATOR) {
+if (db && auth && env.VITE_FIREBASE_EMULATOR) {
   connectDatabaseEmulator(db, '127.0.0.1', 9000);
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
 }

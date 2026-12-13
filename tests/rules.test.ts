@@ -66,6 +66,18 @@ describe('stanze', () => {
   });
 });
 
+describe('schermo', () => {
+  it("lo scrive solo l'host, lo legge chi è autenticato", async () => {
+    await set(room('host'), newRoom('host'));
+    await assertSucceeds(set(room('host', 'screen'), '{"mode":"offline"}'));
+    await assertFails(set(room('mallory', 'screen'), '{}'));
+    await assertFails(set(room('host', 'screen'), 'x'.repeat(12001)));
+    await assertFails(set(room('host', 'screen'), { not: 'a string' }));
+    await assertSucceeds(get(room('p1', 'screen')));
+    await assertFails(get(room(null, 'screen')));
+  });
+});
+
 describe('giocatori', () => {
   beforeEach(() => set(room('host'), newRoom('host')));
 

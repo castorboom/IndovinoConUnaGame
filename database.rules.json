@@ -69,6 +69,10 @@
             }
           }
         },
+        "screen": {
+          ".read": "auth != null",
+          ".validate": "newData.isString() && newData.val().length <= 12000"
+        },
         "$other": { ".validate": false }
       }
     }
