@@ -5,7 +5,9 @@ import { CatalogError, fetchArtistTracks } from '../lib/catalog';
 import type { PublishedMeta } from '../lib/published';
 import { Link } from '../lib/router';
 import { auth, firebaseConfigured } from '../party/firebase';
-import { ADMIN_EMAIL, artistId, loadArtists, loadMeta, publish, saveArtist, type AdminArtist, type AdminTrack } from './store';
+import { parseTags, type Difficulty } from './csv';
+import { CsvImport } from './CsvImport';
+import { ADMIN_EMAIL, artistId, loadArtists, loadMeta, publish, saveArtist, type AdminArtist, type AdminTrack, type TrackStatus } from './store';
 
 /** Brani approvati di default all'import: gli stessi che il gioco usava finora. */
 const APPROVED_ON_IMPORT = 40;
@@ -19,7 +21,12 @@ function isAdmin(user: User | null): boolean {
   return Boolean(user && !user.isAnonymous && user.emailVerified && user.email === ADMIN_EMAIL);
 }
 
-async function importArtist(name: string): Promise<AdminArtist> {
+/**
+ * Import di un artista da iTunes. Con `migrate` (import iniziale dell'elenco
+ * storico) i primi 40 sono già approvati, come nel gioco di prima; altrimenti
+ * entrano tutti «da rivedere».
+ */
+async function importArtist(name: string, migrate: boolean): Promise<AdminArtist> {
   let found;
   try {
     found = await fetchArtistTracks(name, IMPORT_LIMIT);
@@ -28,7 +35,13 @@ async function importArtist(name: string): Promise<AdminArtist> {
     await wait(60_000);
     found = await fetchArtistTracks(name, IMPORT_LIMIT);
   }
-  const tracks: AdminTrack[] = found.map((t, i) => ({ ...t, status: i < APPROVED_ON_IMPORT ? 'approved' : 'rejected' }));
+  const tracks: AdminTrack[] = found.map((t, i) => ({
+    ...t,
+    status: migrate ? (i < APPROVED_ON_IMPORT ? 'approved' : 'rejected') : 'pending',
+    tags: [],
+    themes: [],
+    match: 'exact',
+  }));
   const pretty = found[0]?.artist && artistId(found[0].artist) === artistId(name) ? found[0].artist : name;
   return saveArtist({ id: artistId(name), name: pretty, enabled: true, tracks, updatedAt: 0 });
 }
@@ -102,14 +115,14 @@ export default function Admin() {
   );
 }
 
+type Tab = 'catalog' | 'review' | 'import';
+
 function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [artists, setArtists] = useState<AdminArtist[] | null>(null);
   const [meta, setMeta] = useState<PublishedMeta | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [filter, setFilter] = useState('');
-  const [open, setOpen] = useState<string | null>(null);
-  const [newArtist, setNewArtist] = useState('');
+  const [tab, setTab] = useState<Tab>('catalog');
   const stop = useRef(false);
 
   const reload = useCallback(async () => {
@@ -122,22 +135,32 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
     reload().catch((err: unknown) => setMessage(`Errore di caricamento: ${String(err)}`));
   }, [reload]);
 
-  const replace = (next: AdminArtist) => setArtists((list) => list?.map((a) => (a.id === next.id ? next : a)) ?? null);
+  const merge = useCallback((changed: AdminArtist[]) => {
+    setArtists((list) => {
+      const byId = new Map((list ?? []).map((a) => [a.id, a]));
+      for (const a of changed) byId.set(a.id, a);
+      return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name, 'it'));
+    });
+  }, []);
 
-  const update = async (artist: AdminArtist) => {
-    try {
-      replace(await saveArtist(artist));
-    } catch (err) {
-      setMessage(`Salvataggio non riuscito: ${String(err)}`);
-    }
-  };
+  const update = useCallback(
+    async (artist: AdminArtist) => {
+      merge([artist]); // subito a schermo, poi su Firestore
+      try {
+        merge([await saveArtist(artist)]);
+      } catch (err) {
+        setMessage(`Salvataggio non riuscito: ${String(err)}`);
+      }
+    },
+    [merge],
+  );
 
   const missing = useMemo(() => {
     const have = new Set(artists?.map((a) => a.id));
     return ARTISTS.filter((name) => !have.has(artistId(name)));
   }, [artists]);
 
-  const runImport = async (names: readonly string[]) => {
+  const runImport = async (names: readonly string[], migrate: boolean) => {
     stop.current = false;
     setMessage(null);
     let done = 0;
@@ -145,8 +168,7 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
       if (stop.current) break;
       setBusy(`Importo ${name}… (${done + 1}/${names.length})`);
       try {
-        const saved = await importArtist(name);
-        setArtists((list) => [...(list ?? []).filter((a) => a.id !== saved.id), saved].sort((a, b) => a.name.localeCompare(b.name, 'it')));
+        merge([await importArtist(name, migrate)]);
       } catch (err) {
         setMessage(`Import di «${name}» non riuscito: ${String(err)}`);
       }
@@ -158,7 +180,7 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
 
   const runPublish = async () => {
     if (!artists) return;
-    if (!confirm('Pubblicare il catalogo? I giocatori lo riceveranno entro un\'ora.')) return;
+    if (!confirm("Pubblicare il catalogo? I giocatori lo riceveranno entro un'ora.")) return;
     setBusy('Pubblico…');
     setMessage(null);
     try {
@@ -173,9 +195,11 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
 
   if (!artists) return <p>Caricamento catalogo…</p>;
 
+  const all = artists.flatMap((a) => a.tracks);
+  const pending = all.filter((t) => t.status === 'pending').length;
   const approved = artists.filter((a) => a.enabled).reduce((n, a) => n + a.tracks.filter((t) => t.status === 'approved').length, 0);
+  const themes = new Set(all.flatMap((t) => t.themes)).size;
   const unpublished = artists.some((a) => a.updatedAt > (meta?.version ?? 0));
-  const shown = artists.filter((a) => a.name.toLowerCase().includes(filter.toLowerCase()));
 
   return (
     <div className="grid gap-6">
@@ -188,23 +212,24 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
         </button>
       </section>
 
-      <section className="grid gap-3 rounded-2xl bg-surface p-5 ring-1 ring-mg sm:grid-cols-3">
-        <Stat label="Artisti" value={`${artists.filter((a) => a.enabled).length} / ${artists.length}`} />
-        <Stat label="Brani approvati" value={String(approved)} />
+      <section className="grid grid-cols-2 gap-3 rounded-2xl bg-surface p-5 ring-1 ring-mg sm:grid-cols-4">
+        <Stat label="Artisti attivi" value={`${artists.filter((a) => a.enabled).length} / ${artists.length}`} />
+        <Stat label="Brani in gioco" value={String(approved)} />
+        <Stat label="Da rivedere" value={String(pending)} note={pending ? 'non ancora in gioco' : undefined} />
         <Stat
-          label="Ultima pubblicazione"
-          value={meta ? new Date(meta.version).toLocaleString('it-IT') : 'mai'}
-          note={unpublished ? 'ci sono modifiche non pubblicate' : undefined}
+          label="Pubblicato"
+          value={meta ? new Date(meta.version).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : 'mai'}
+          note={unpublished ? 'modifiche da pubblicare' : undefined}
         />
       </section>
 
-      <section className="flex flex-wrap gap-3">
+      <section className="flex flex-wrap items-center gap-3">
         <button className="btn btn-positive" disabled={Boolean(busy)} onClick={() => void runPublish()}>
           Pubblica
         </button>
         {missing.length > 0 && (
-          <button className="btn btn-brand" disabled={Boolean(busy)} onClick={() => void runImport(missing)}>
-            Importa da iTunes {missing.length} artisti dell'elenco
+          <button className="btn btn-brand" disabled={Boolean(busy)} onClick={() => void runImport(missing, true)}>
+            Importa da iTunes {missing.length} artisti dell'elenco storico
           </button>
         )}
         {busy && (
@@ -212,6 +237,7 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
             Interrompi
           </button>
         )}
+        <span className="text-sm text-line">{themes ? `${themes} temi Party` : ''}</span>
       </section>
       {busy && <p aria-live="polite">{busy}</p>}
       {message && (
@@ -220,46 +246,29 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
         </p>
       )}
 
-      <section className="grid gap-3">
-        <form
-          className="flex flex-wrap gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const name = newArtist.trim();
-            if (name.length < 2) return;
-            setNewArtist('');
-            void runImport([name]);
-          }}
-        >
-          <input
-            className="min-w-0 flex-1 rounded-lg bg-surface px-3 py-2 ring-1 ring-mg"
-            placeholder="Aggiungi artista (nome esatto su iTunes)"
-            value={newArtist}
-            onChange={(e) => setNewArtist(e.target.value)}
-          />
-          <button className="btn btn-brand" disabled={Boolean(busy)}>
-            Aggiungi
+      <nav className="flex gap-1 border-b border-mg" role="tablist">
+        {(
+          [
+            ['catalog', 'Catalogo'],
+            ['review', `Da rivedere${pending ? ` (${pending})` : ''}`],
+            ['import', 'Importa lista'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={tab === id}
+            className={`rounded-t-lg px-4 py-2 font-semibold ${tab === id ? 'bg-surface ring-1 ring-mg' : 'text-line'}`}
+            onClick={() => setTab(id)}
+          >
+            {label}
           </button>
-        </form>
-        <input
-          className="rounded-lg bg-surface px-3 py-2 ring-1 ring-mg"
-          placeholder="Filtra artisti…"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
-      </section>
-
-      <ul className="grid gap-2">
-        {shown.map((artist) => (
-          <ArtistRow
-            key={artist.id}
-            artist={artist}
-            open={open === artist.id}
-            onToggleOpen={() => setOpen(open === artist.id ? null : artist.id)}
-            onChange={(next) => void update(next)}
-          />
         ))}
-      </ul>
+      </nav>
+
+      {tab === 'catalog' && <Catalog artists={artists} busy={Boolean(busy)} onChange={(a) => void update(a)} onAdd={(name) => void runImport([name], false)} />}
+      {tab === 'review' && <ReviewQueue artists={artists} onChange={(list) => list.forEach((a) => void update(a))} />}
+      {tab === 'import' && <CsvImport artists={artists} onImported={merge} />}
     </div>
   );
 }
@@ -274,20 +283,106 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
   );
 }
 
+const STATUS_LABEL: Record<TrackStatus, string> = { pending: 'Da rivedere', approved: 'In gioco', rejected: 'Escluso' };
+
+function Catalog({
+  artists,
+  busy,
+  onChange,
+  onAdd,
+}: {
+  artists: AdminArtist[];
+  busy: boolean;
+  onChange: (next: AdminArtist) => void;
+  onAdd: (name: string) => void;
+}) {
+  const [filter, setFilter] = useState('');
+  const [theme, setTheme] = useState('');
+  const [open, setOpen] = useState<string | null>(null);
+  const [newArtist, setNewArtist] = useState('');
+  const themes = useMemo(() => [...new Set(artists.flatMap((a) => a.tracks.flatMap((t) => t.themes)))].sort(), [artists]);
+  const q = filter.trim().toLowerCase();
+  const shown = artists.filter(
+    (a) =>
+      (!q || a.name.toLowerCase().includes(q) || a.tracks.some((t) => t.title.toLowerCase().includes(q))) &&
+      (!theme || a.tracks.some((t) => t.themes.includes(theme))),
+  );
+
+  return (
+    <div className="grid gap-3">
+      <form
+        className="flex flex-wrap gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const name = newArtist.trim();
+          if (name.length < 2) return;
+          setNewArtist('');
+          onAdd(name);
+        }}
+      >
+        <input
+          className="min-w-0 flex-1 rounded-lg bg-surface px-3 py-2 ring-1 ring-mg"
+          placeholder="Aggiungi artista da iTunes (i brani entrano da rivedere)"
+          value={newArtist}
+          onChange={(e) => setNewArtist(e.target.value)}
+        />
+        <button className="btn btn-brand" disabled={busy}>
+          Aggiungi
+        </button>
+      </form>
+      <div className="flex flex-wrap gap-2">
+        <input
+          className="min-w-0 flex-1 rounded-lg bg-surface px-3 py-2 ring-1 ring-mg"
+          placeholder="Cerca artista o titolo…"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        />
+        {themes.length > 0 && (
+          <select className="rounded-lg bg-surface px-3 py-2 ring-1 ring-mg" value={theme} onChange={(e) => setTheme(e.target.value)}>
+            <option value="">Tutti i temi</option>
+            {themes.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        )}
+      </div>
+      <ul className="grid gap-2">
+        {shown.map((artist) => (
+          <ArtistRow
+            key={artist.id}
+            artist={artist}
+            open={open === artist.id || Boolean(q && !artist.name.toLowerCase().includes(q))}
+            highlight={q}
+            theme={theme}
+            onToggleOpen={() => setOpen(open === artist.id ? null : artist.id)}
+            onChange={onChange}
+          />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function ArtistRow({
   artist,
   open,
+  highlight,
+  theme,
   onToggleOpen,
   onChange,
 }: {
   artist: AdminArtist;
   open: boolean;
+  highlight: string;
+  theme: string;
   onToggleOpen: () => void;
   onChange: (next: AdminArtist) => void;
 }) {
-  const approved = artist.tracks.filter((t) => t.status === 'approved').length;
-  const setTrack = (id: number, status: AdminTrack['status']) =>
-    onChange({ ...artist, tracks: artist.tracks.map((t) => (t.id === id ? { ...t, status } : t)) });
+  const count = (s: TrackStatus) => artist.tracks.filter((t) => t.status === s).length;
+  const setTrack = (next: AdminTrack) => onChange({ ...artist, tracks: artist.tracks.map((t) => (t.id === next.id ? next : t)) });
+  const visible = artist.tracks.filter(
+    (t) => (!theme || t.themes.includes(theme)) && (!highlight || artist.name.toLowerCase().includes(highlight) || t.title.toLowerCase().includes(highlight)),
+  );
 
   return (
     <li className={`rounded-xl bg-surface ring-1 ring-mg ${artist.enabled ? '' : 'opacity-60'}`}>
@@ -303,30 +398,147 @@ function ArtistRow({
           {artist.name}
         </button>
         <span className="text-sm text-line">
-          {approved}/{artist.tracks.length} brani
+          {count('approved')} in gioco
+          {count('pending') > 0 && <span className="text-amber-400"> · {count('pending')} da rivedere</span>} · {artist.tracks.length} totali
         </span>
       </div>
       {open && (
-        <ol className="grid gap-1 border-t border-mg p-3">
-          {artist.tracks.map((t, i) => (
-            <li key={t.id} className="flex items-center gap-3 text-sm">
-              <span className="w-6 text-right text-line">{i + 1}</span>
-              <input
-                type="checkbox"
-                aria-label={`Approvato: ${t.title}`}
-                checked={t.status === 'approved'}
-                onChange={(e) => setTrack(t.id, e.target.checked ? 'approved' : 'rejected')}
-                className="size-4 accent-brand"
-              />
-              <span className={`flex-1 ${t.status === 'approved' ? '' : 'text-line line-through'}`}>
-                {t.title}
-                {t.artist !== artist.name && <span className="text-line"> · {t.artist}</span>}
-              </span>
-              <audio src={t.previewUrl} controls preload="none" className="h-8 w-48" />
-            </li>
+        <ol className="grid gap-2 border-t border-mg p-3">
+          {visible.map((t) => (
+            <TrackLine key={t.id} track={t} artistName={artist.name} onChange={setTrack} />
           ))}
         </ol>
       )}
     </li>
+  );
+}
+
+function TrackLine({ track, artistName, onChange }: { track: AdminTrack; artistName: string; onChange: (next: AdminTrack) => void }) {
+  const [tags, setTags] = useState(track.tags.join(', '));
+  return (
+    <li className="grid gap-2 rounded-lg p-2 text-sm ring-1 ring-mg/50 sm:grid-cols-[1fr_auto]">
+      <div className="min-w-0">
+        <div className={track.status === 'rejected' ? 'text-line line-through' : 'font-semibold'}>
+          {track.title}
+          {track.artist !== artistName && <span className="font-normal text-line"> · {track.artist}</span>}
+          {track.match === 'uncertain' && <span className="ml-2 text-xs font-normal text-amber-400">abbinamento da verificare</span>}
+        </div>
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Stato"
+            className="rounded bg-bg px-2 py-1 ring-1 ring-mg"
+            value={track.status}
+            onChange={(e) => onChange({ ...track, status: e.target.value as TrackStatus })}
+          >
+            {(Object.keys(STATUS_LABEL) as TrackStatus[]).map((s) => (
+              <option key={s} value={s}>
+                {STATUS_LABEL[s]}
+              </option>
+            ))}
+          </select>
+          <input
+            aria-label="Anno"
+            className="w-20 rounded bg-bg px-2 py-1 ring-1 ring-mg"
+            placeholder="Anno"
+            inputMode="numeric"
+            defaultValue={track.year ?? ''}
+            onBlur={(e) => {
+              const year = Number(e.target.value) || undefined;
+              if (year !== track.year && (!year || (year >= 1900 && year <= 2100))) onChange({ ...track, year });
+            }}
+          />
+          <select
+            aria-label="Difficoltà"
+            className="rounded bg-bg px-2 py-1 ring-1 ring-mg"
+            value={track.difficulty ?? ''}
+            onChange={(e) => onChange({ ...track, difficulty: (e.target.value || undefined) as Difficulty | undefined })}
+          >
+            <option value="">Difficoltà</option>
+            <option value="facile">Facile</option>
+            <option value="media">Media</option>
+            <option value="difficile">Difficile</option>
+          </select>
+          <input
+            aria-label="Tag"
+            className="min-w-32 flex-1 rounded bg-bg px-2 py-1 ring-1 ring-mg"
+            placeholder="Tag, separati da virgola"
+            value={tags}
+            onChange={(e) => setTags(e.target.value)}
+            onBlur={() => {
+              const next = parseTags(tags);
+              if (next.join(',') !== track.tags.join(',')) onChange({ ...track, tags: next });
+            }}
+          />
+          {track.themes.map((th) => (
+            <span key={th} className="rounded-full bg-brand/30 px-2 py-0.5 text-xs">
+              {th}
+              <button
+                className="ml-1"
+                aria-label={`Togli dal tema ${th}`}
+                onClick={() => onChange({ ...track, themes: track.themes.filter((x) => x !== th) })}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      </div>
+      <audio src={track.previewUrl} controls preload="none" className="h-8 w-48 self-center" />
+    </li>
+  );
+}
+
+/** Coda di revisione: tutti i brani «da rivedere», con approvazione rapida. */
+function ReviewQueue({ artists, onChange }: { artists: AdminArtist[]; onChange: (changed: AdminArtist[]) => void }) {
+  const queue = artists.flatMap((a) => a.tracks.filter((t) => t.status === 'pending').map((t) => ({ artist: a, track: t })));
+  const certain = queue.filter((q) => q.track.match !== 'uncertain');
+
+  const setStatus = (items: typeof queue, status: TrackStatus) => {
+    const byArtist = new Map<string, AdminArtist>();
+    for (const { artist, track } of items) {
+      const current = byArtist.get(artist.id) ?? artist;
+      byArtist.set(artist.id, { ...current, tracks: current.tracks.map((t) => (t.id === track.id ? { ...t, status } : t)) });
+    }
+    onChange([...byArtist.values()]);
+  };
+
+  if (!queue.length) return <p className="text-line">Nessun brano da rivedere. 🎉</p>;
+
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <span>
+          {queue.length} brani da rivedere, di cui {certain.length} con abbinamento certo.
+        </span>
+        {certain.length > 0 && (
+          <button className="btn btn-positive" onClick={() => setStatus(certain, 'approved')}>
+            Approva i {certain.length} certi
+          </button>
+        )}
+      </div>
+      <ul className="grid gap-2">
+        {queue.map(({ artist, track }) => (
+          <li key={`${artist.id}-${track.id}`} className="flex flex-wrap items-center gap-3 rounded-xl bg-surface p-3 ring-1 ring-mg">
+            {track.artwork && <img src={track.artwork} alt="" width="48" height="48" className="size-12 rounded" referrerPolicy="no-referrer" />}
+            <div className="min-w-0 flex-1">
+              <div className="font-semibold">{track.title}</div>
+              <div className="text-sm text-line">
+                {track.artist}
+                {track.year ? ` · ${track.year}` : ''}
+                {track.themes.length ? ` · ${track.themes.join(', ')}` : ''}
+              </div>
+              {track.match === 'uncertain' && <div className="text-xs text-amber-400">Abbinamento da verificare: ascolta prima di approvare</div>}
+            </div>
+            <audio src={track.previewUrl} controls preload="none" className="h-8 w-48" />
+            <button className="btn btn-positive" onClick={() => setStatus([{ artist, track }], 'approved')}>
+              Approva
+            </button>
+            <button className="btn btn-muted" onClick={() => setStatus([{ artist, track }], 'rejected')}>
+              Scarta
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

@@ -16,6 +16,16 @@ export interface PublishedTrack extends Track {
   artistId: string;
   /** Posizione nella popolarità dell'artista: 0 = più popolare. */
   rank: number;
+  year?: number;
+  difficulty?: 'facile' | 'media' | 'difficile';
+  tags?: string[];
+  /** Temi del Party a cui appartiene (nomi delle liste importate). */
+  themes?: string[];
+}
+
+export interface PublishedTheme {
+  name: string;
+  count: number;
 }
 
 export interface PublishedArtist {
@@ -34,6 +44,7 @@ export interface PublishedMeta {
   chunks: number;
   tracks: number;
   artists: PublishedArtist[];
+  themes?: PublishedTheme[];
 }
 
 const CACHE_KEY = 'icu:published:v1';

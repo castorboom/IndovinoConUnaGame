@@ -60,7 +60,8 @@ export function trackLabel(track: Pick<Track, 'artist' | 'title'>): string {
   return `${track.artist} – ${track.title}`;
 }
 
-function songKey(track: Pick<Track, 'artist' | 'title'>): string {
+/** Chiave di una canzone: artista principale + titolo senza suffissi, normalizzati. */
+export function songKey(track: Pick<Track, 'artist' | 'title'>): string {
   return `${normalize(primaryArtist(track.artist))}|${normalize(baseTitle(track.title))}`;
 }
 
@@ -102,6 +103,11 @@ async function query(params: Record<string, string>, signal?: AbortSignal): Prom
   const body: unknown = await res.json().catch(() => null);
   const results = isRecord(body) && Array.isArray(body.results) ? body.results : [];
   return results.map(parseTrack).filter((t): t is Track => t !== null);
+}
+
+/** Ricerca libera su iTunes (usata dal backoffice per abbinare le righe del CSV). */
+export function searchItunes(term: string, signal?: AbortSignal): Promise<Track[]> {
+  return query({ term: term.trim().slice(0, 120), limit: '25' }, signal);
 }
 
 interface CacheEntry {

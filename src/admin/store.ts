@@ -9,6 +9,7 @@ import {
   type Firestore,
 } from 'firebase/firestore/lite';
 import type { Track } from '../lib/catalog';
+import { artistId, type Difficulty } from './csv';
 import {
   chunkDoc,
   isPublishedMeta,
@@ -18,16 +19,27 @@ import {
   type PublishedMeta,
   type PublishedTrack,
 } from '../lib/published';
-import { isRecord, normalize } from '../lib/text';
+import { isRecord } from '../lib/text';
 import { firebaseApp } from '../party/firebase';
 
 /** L'unico account che può usare il backoffice (le regole di Firestore lo ripetono). */
 export const ADMIN_EMAIL = 'castorboom@gmail.com';
 
-export type TrackStatus = 'approved' | 'rejected';
+/** «Da rivedere» resta fuori dal gioco finché non lo approvi. */
+export type TrackStatus = 'pending' | 'approved' | 'rejected';
+
+/** Come è stata trovata l'anteprima: certa (stesso artista e titolo) o da verificare. */
+export type MatchQuality = 'exact' | 'uncertain';
 
 export interface AdminTrack extends Track {
   status: TrackStatus;
+  year?: number | undefined;
+  difficulty?: Difficulty | undefined;
+  /** Etichette libere (minuscole). */
+  tags: string[];
+  /** Temi del Party: ogni lista importata è un tema. */
+  themes: string[];
+  match?: MatchQuality | undefined;
 }
 
 /**
@@ -53,12 +65,18 @@ function need(): Firestore {
   return db;
 }
 
-export function artistId(name: string): string {
-  return normalize(name).replace(/ /g, '-');
-}
+export { artistId };
 
-function isAdminTrack(value: unknown): value is AdminTrack {
-  return isRecord(value) && typeof value.id === 'number' && (value.status === 'approved' || value.status === 'rejected');
+const STATUSES: readonly unknown[] = ['pending', 'approved', 'rejected'];
+const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
+
+function toTrack(value: unknown): AdminTrack | null {
+  if (!isRecord(value) || typeof value.id !== 'number' || !STATUSES.includes(value.status)) return null;
+  return {
+    ...(value as unknown as AdminTrack),
+    tags: strings(value.tags),
+    themes: strings(value.themes),
+  };
 }
 
 function toArtist(id: string, data: unknown): AdminArtist | null {
@@ -67,7 +85,7 @@ function toArtist(id: string, data: unknown): AdminArtist | null {
     id,
     name: data.name,
     enabled: data.enabled !== false,
-    tracks: data.tracks.filter(isAdminTrack),
+    tracks: data.tracks.map(toTrack).filter((t): t is AdminTrack => t !== null),
     updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : 0,
   };
 }
@@ -83,7 +101,8 @@ export async function loadArtists(): Promise<AdminArtist[]> {
 export async function saveArtist(artist: AdminArtist): Promise<AdminArtist> {
   const next = { ...artist, updatedAt: Date.now() };
   const { id, ...data } = next;
-  await setDoc(doc(need(), ARTISTS, id), data);
+  // Firestore non accetta campi undefined: il giro in JSON li toglie.
+  await setDoc(doc(need(), ARTISTS, id), JSON.parse(JSON.stringify(data)) as Record<string, unknown>);
   return next;
 }
 
@@ -120,9 +139,21 @@ export async function publish(artists: AdminArtist[]): Promise<PublishResult> {
     if (!approved.length) continue;
     published.push({ id: artist.id, name: artist.name });
     approved.forEach((t, rank) => {
-      const { status, ...track } = t;
-      void status;
-      tracks.push({ ...track, artistId: artist.id, rank });
+      const { id, title, artist: name, previewUrl, artwork, url, year, difficulty, tags, themes } = t;
+      tracks.push({
+        id,
+        title,
+        artist: name,
+        previewUrl,
+        artwork,
+        url,
+        artistId: artist.id,
+        rank,
+        ...(year ? { year } : {}),
+        ...(difficulty ? { difficulty } : {}),
+        ...(tags.length ? { tags } : {}),
+        ...(themes.length ? { themes } : {}),
+      });
     });
   }
   if (tracks.length < 20) throw new Error('Servono almeno 20 brani approvati per pubblicare.');
@@ -137,7 +168,10 @@ export async function publish(artists: AdminArtist[]): Promise<PublishResult> {
   for (const [i, chunk] of chunks.entries()) {
     await setDoc(doc(fs, PUBLISHED_COLLECTION, chunkDoc(version, i)), { data: JSON.stringify(chunk) });
   }
-  const meta: PublishedMeta = { version, chunks: chunks.length, tracks: tracks.length, artists: published };
+  const themeCounts = new Map<string, number>();
+  for (const t of tracks) for (const name of t.themes ?? []) themeCounts.set(name, (themeCounts.get(name) ?? 0) + 1);
+  const themes = [...themeCounts].map(([name, count]) => ({ name, count })).sort((x, y) => x.name.localeCompare(y.name, 'it'));
+  const meta: PublishedMeta = { version, chunks: chunks.length, tracks: tracks.length, artists: published, themes };
   await setDoc(doc(fs, PUBLISHED_COLLECTION, META_DOC), { data: JSON.stringify(meta) });
 
   if (previousMeta) {
