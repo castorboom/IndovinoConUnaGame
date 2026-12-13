@@ -23,14 +23,10 @@ export interface PublishedArtist {
   name: string;
 }
 
-/** Calendario della canzone del giorno: chiave AAAAMMGG (vedi dayKey). */
-export type DailySchedule = Record<string, PublishedTrack>;
-
 export interface PublishedCatalog {
   version: number;
   artists: PublishedArtist[];
   tracks: PublishedTrack[];
-  daily: DailySchedule;
 }
 
 export interface PublishedMeta {
@@ -38,7 +34,6 @@ export interface PublishedMeta {
   chunks: number;
   tracks: number;
   artists: PublishedArtist[];
-  daily: DailySchedule;
 }
 
 const CACHE_KEY = 'icu:published:v1';
@@ -52,10 +47,6 @@ export function isPublishedTrack(value: unknown): value is PublishedTrack {
   return isTrack(value) && isRecord(value) && typeof value.artistId === 'string' && typeof value.rank === 'number';
 }
 
-export function isDailySchedule(value: unknown): value is DailySchedule {
-  return isRecord(value) && Object.entries(value).every(([k, v]) => /^\d{8}$/.test(k) && isPublishedTrack(v));
-}
-
 function isArtist(value: unknown): value is PublishedArtist {
   return isRecord(value) && typeof value.id === 'string' && typeof value.name === 'string';
 }
@@ -67,8 +58,7 @@ export function isPublishedMeta(value: unknown): value is PublishedMeta {
     typeof value.chunks === 'number' &&
     typeof value.tracks === 'number' &&
     Array.isArray(value.artists) &&
-    value.artists.every(isArtist) &&
-    isDailySchedule(value.daily)
+    value.artists.every(isArtist)
   );
 }
 
@@ -84,8 +74,7 @@ function isCatalog(value: unknown): value is PublishedCatalog {
     Array.isArray(value.artists) &&
     value.artists.every(isArtist) &&
     Array.isArray(value.tracks) &&
-    value.tracks.every(isPublishedTrack) &&
-    isDailySchedule(value.daily)
+    value.tracks.every(isPublishedTrack)
   );
 }
 
@@ -127,7 +116,7 @@ async function refresh(cached: CacheEntry | null, signal?: AbortSignal): Promise
     if (!Array.isArray(chunk)) return cached?.catalog ?? null;
     tracks.push(...chunk.filter(isPublishedTrack));
   }
-  const catalog: PublishedCatalog = { version: meta.version, artists: meta.artists, tracks, daily: meta.daily };
+  const catalog: PublishedCatalog = { version: meta.version, artists: meta.artists, tracks };
   if (tracks.length) writeJSON(CACHE_KEY, { checkedAt: Date.now(), catalog } satisfies CacheEntry);
   return tracks.length ? catalog : (cached?.catalog ?? null);
 }

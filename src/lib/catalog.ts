@@ -163,20 +163,22 @@ async function legacyByArtist(artist: string, signal?: AbortSignal): Promise<Tra
 }
 
 /**
- * Sceglie una canzone in modo deterministico a partire dal seme: con la data
- * come seme tutti i giocatori ricevono la stessa "canzone del giorno", senza
- * bisogno di un database condiviso scrivibile dai client. Col catalogo
- * pubblicato la scelta non dipende più dall'ordine dei risultati di iTunes.
+ * Sceglie una canzone a partire dal seme (casuale per ogni partita), evitando
+ * i brani in `avoid` (quelli ascoltati di recente) quando possibile.
  */
-export async function pickTrack(seed: string, signal?: AbortSignal): Promise<Track> {
+export async function pickTrack(seed: string, signal?: AbortSignal, avoid: ReadonlySet<number> = new Set()): Promise<Track> {
   const catalog = await loadPublished(signal);
-  const scheduled = catalog?.daily[seed];
-  if (scheduled) return scheduled;
   if (catalog?.tracks.length) {
-    const track = pickFromCatalog(catalog, seed);
-    if (track) return track;
+    let first: Track | null = null;
+    for (let n = 0; n < 20; n++) {
+      const track = pickFromCatalog(catalog, n ? `${seed}:${n}` : seed);
+      if (!track) break;
+      first ??= track;
+      if (!avoid.has(track.id)) return track;
+    }
+    if (first) return first;
   }
-  return pickLegacy(seed, signal);
+  return pickFromItunes(seed, signal);
 }
 
 /** Scelta deterministica dal catalogo pubblicato (indipendente dall'ordine di pubblicazione). */
@@ -193,8 +195,8 @@ export function pickFromCatalog(catalog: Pick<PublishedCatalog, 'artists' | 'tra
   return null;
 }
 
-/** Algoritmo storico, solo su iTunes: serve quando non c'è un catalogo pubblicato. */
-export async function pickLegacy(seed: string, signal?: AbortSignal): Promise<Track> {
+/** Riserva su iTunes, quando non c'è un catalogo pubblicato. */
+async function pickFromItunes(seed: string, signal?: AbortSignal): Promise<Track> {
   const rnd = seeded(seed);
   const order = shuffle(ARTISTS, rnd);
   const pick = rnd();

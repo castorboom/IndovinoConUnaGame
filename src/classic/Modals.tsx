@@ -95,7 +95,7 @@ export function About({ onClose }: { onClose: () => void }) {
     <Modal title="L'Indovino con Una! - Music Game" onClose={onClose}>
       <div className="space-y-3 text-center">
         <p>L'Indovino con Una!, indovina i più grandi successi italiani.</p>
-        <p>Indovina la canzone del giorno con il minor numero di tentativi: gioca, ascolta e divertiti!</p>
+        <p>Indovina la canzone con il minor numero di tentativi: gioca, ascolta e divertiti!</p>
         <p className="py-2">
           <Instagram />
         </p>

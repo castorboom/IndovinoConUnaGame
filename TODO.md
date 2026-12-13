@@ -9,7 +9,7 @@
 - [ ] **Abilitare l'accesso anonimo** in Firebase Authentication.
 - [ ] **Pubblicare le regole del database**: `npm run deploy:rules`.
 - [ ] **Provare il catalogo reale** (`npm run dev`): l'iTunes Search API non è mai stata chiamata davvero durante lo
-      sviluppo (rete bloccata), nei test è simulata. Verificare canzone del giorno, ricerca e playlist Party.
+      sviluppo (rete bloccata), nei test è simulata. Verificare scelta del brano, ricerca e playlist Party.
 
 ## Da verificare su dispositivi veri
 
@@ -35,9 +35,6 @@
 - [ ] Rivedere e ampliare l'elenco degli artisti (`src/lib/artists.ts`).
 - [ ] Party in presenza: squadre, penalità per risposta sbagliata, punteggi per ascolto configurabili.
 - [ ] Party online: indicare chi è disconnesso; oggi un giocatore sparito si aspetta fino a fine tempo.
-- [ ] Classica: conto alla rovescia per la prossima canzone del giorno.
-- [ ] La canzone del giorno dipende dall'ordine dei risultati iTunes: può differire tra utenti. Valutare un elenco
-      fisso se serve che sia identica per tutti.
 
 ## Qualità
 

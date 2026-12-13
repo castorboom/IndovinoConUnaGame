@@ -32,7 +32,7 @@ test('gioco classico: ascolto, tentativi, vittoria e statistiche', async ({ cont
   await expect(page.getByRole('dialog').getByText('100%')).toBeVisible();
   await page.keyboard.press('Escape');
 
-  // La partita del giorno resta salvata dopo un ricaricamento.
+  // La partita in corso resta salvata dopo un ricaricamento.
   await page.reload();
   await expect(page.getByText('Condividi il risultato')).toBeVisible();
 

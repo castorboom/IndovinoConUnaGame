@@ -1,13 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { addGuess, currentStep, dayKey, isFinished, isWon, recordResult, score, shareText, type Game } from './game';
+import { addGuess, currentStep, isFinished, isWon, recordResult, score, shareText, type Game } from './game';
 
-const empty: Game = { key: '20261213', guesses: [] };
+const empty: Game = { key: 'seme', guesses: [] };
 const skip = { kind: 'skip' } as const;
 
 describe('gioco classico', () => {
-  it('formatta il giorno', () => {
-    expect(dayKey(new Date(2026, 0, 5))).toBe('20260105');
-  });
   it('avanza di un passo a ogni tentativo e finisce dopo sei', () => {
     let game = empty;
     for (let i = 0; i < 6; i++) {

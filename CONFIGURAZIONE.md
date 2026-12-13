@@ -86,7 +86,9 @@ Struttura del database (`rooms/{codice}`): `meta`, `state`, `players`, `scores`,
 
 | Chiave | Contenuto |
 |---|---|
-| `icu:game:v3` | Partita classica del giorno |
+| `icu:game:v3` | Partita classica in corso |
+| `icu:recent:v1` | Ultimi brani ascoltati, da non riproporre subito |
+| `icu:published:v1` | Catalogo pubblicato dal backoffice, in cache |
 | `icu:stats:v3` | Statistiche (importate dalla vecchia chiave `Game`) |
 | `icu:catalog:v1:{artista}` | Cache dei brani per artista, valida 7 giorni |
 | `icu:host:v1` | Partita online in corso sulla Regia |

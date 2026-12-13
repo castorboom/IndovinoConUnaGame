@@ -163,10 +163,7 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
     setMessage(null);
     try {
       const result = await publish(artists);
-      setMessage(
-        `Pubblicati ${result.tracks} brani di ${result.artists} artisti.` +
-          (result.today ? ` Canzone di oggi: ${result.today.artist} – ${result.today.title}.` : ''),
-      );
+      setMessage(`Pubblicati ${result.tracks} brani di ${result.artists} artisti.`);
       setMeta(await loadMeta());
     } catch (err) {
       setMessage(`Pubblicazione non riuscita: ${err instanceof Error ? err.message : String(err)}`);

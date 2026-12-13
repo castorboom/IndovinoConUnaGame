@@ -107,7 +107,6 @@ describe('catalogo pubblicato', () => {
   });
   const catalog = {
     version: 1,
-    daily: {},
     artists: [
       { id: 'vasco-rossi', name: 'Vasco Rossi' },
       { id: 'elisa', name: 'Elisa' },

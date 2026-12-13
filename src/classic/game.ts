@@ -1,3 +1,4 @@
+import { randomSeed } from '../lib/rng';
 import { readJSON, writeJSON } from '../lib/storage';
 import { isRecord } from '../lib/text';
 
@@ -9,7 +10,7 @@ export const SITE_URL = 'https://indovinoconuna.it';
 export type Guess = { kind: 'skip' } | { kind: 'wrong'; label: string } | { kind: 'correct'; label: string };
 
 export interface Game {
-  /** Giorno (AAAAMMGG) o seme casuale della canzone. */
+  /** Seme casuale da cui viene scelta la canzone della partita. */
   key: string;
   guesses: Guess[];
 }
@@ -18,11 +19,6 @@ export interface Stats {
   /** wins[i] = vittorie al tentativo i+1. */
   wins: number[];
   fails: number;
-}
-
-export function dayKey(date = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
 }
 
 export const isWon = (game: Game): boolean => game.guesses.some((g) => g.kind === 'correct');
@@ -58,6 +54,9 @@ export function shareText(game: Game): string {
 
 const GAME_KEY = 'icu:game:v3';
 const STATS_KEY = 'icu:stats:v3';
+const RECENT_KEY = 'icu:recent:v1';
+/** Quanti brani ascoltati di recente evitare nelle partite successive. */
+const RECENT_MAX = 50;
 
 function isGuess(value: unknown): value is Guess {
   if (!isRecord(value)) return false;
@@ -85,9 +84,13 @@ function isStats(value: unknown): value is Stats {
   );
 }
 
-export function loadGame(key: string): Game {
-  const saved = readJSON(GAME_KEY, isGame);
-  return saved && saved.key === key ? saved : { key, guesses: [] };
+export function newGame(): Game {
+  return { key: randomSeed(), guesses: [] };
+}
+
+/** La partita in corso (anche dopo un ricaricamento), o una nuova. */
+export function loadGame(): Game {
+  return readJSON(GAME_KEY, isGame) ?? newGame();
 }
 
 export function saveGame(game: Game): void {
@@ -113,4 +116,15 @@ export function loadStats(): Stats {
 
 export function saveStats(stats: Stats): void {
   writeJSON(STATS_KEY, stats);
+}
+
+const isIdList = (value: unknown): value is number[] => Array.isArray(value) && value.every((n) => typeof n === 'number');
+
+export function loadRecent(): Set<number> {
+  return new Set(readJSON(RECENT_KEY, isIdList) ?? []);
+}
+
+export function rememberTrack(id: number): void {
+  const recent = [id, ...(readJSON(RECENT_KEY, isIdList) ?? []).filter((n) => n !== id)].slice(0, RECENT_MAX);
+  writeJSON(RECENT_KEY, recent);
 }

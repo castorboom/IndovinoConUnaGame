@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HeartIcon, HelpIcon, InfoIcon, PlayIcon, SquareIcon, StatsIcon, StopIcon, UsersIcon, CloseIcon } from '../components/icons';
 import { CatalogError, pickTrack, sameSong, trackLabel, type Track } from '../lib/catalog';
-import { randomSeed } from '../lib/rng';
 import { Link } from '../lib/router';
 import { useClip } from '../lib/useClip';
 import {
   addGuess,
   BREAKS,
   currentStep,
-  dayKey,
   isFinished,
   loadGame,
+  loadRecent,
   loadStats,
   MAX_GUESSES,
+  newGame,
   recordResult,
+  rememberTrack,
   saveGame,
   saveStats,
   shareText,
@@ -30,7 +31,7 @@ const WIN_MESSAGES = [
   'Ooooh, sei stato velocissimo! 😁',
   'Ottimo, sei un vero asso delle HIT! 🥳',
   'E anche questa ce la siamo portata a casa!',
-  'Per un pelo... Domani andrà sicuramente meglio 😜',
+  'Per un pelo... La prossima andrà sicuramente meglio 😜',
 ];
 const FAIL_MESSAGE = 'Non ti preoccupare, chiedi ai tuoi amici, magari loro la sanno!';
 const SONG_LENGTH = BREAKS[BREAKS.length - 1] ?? 30;
@@ -264,8 +265,7 @@ function Result({ track, game, onAnother }: { track: Track; game: Game; onAnothe
 type Loaded = { key: string; attempt: number } & ({ track: Track } | { error: CatalogError['kind'] });
 
 export default function ClassicGame() {
-  const [game, setGame] = useState<Game>(() => loadGame(dayKey()));
-  const [daily, setDaily] = useState(true);
+  const [game, setGame] = useState<Game>(loadGame);
   const [stats, setStats] = useState<Stats>(loadStats);
   const [modal, setModal] = useState<ModalName | null>(() => (hasPlayed() ? null : 'howto'));
   const [attempt, setAttempt] = useState(0);
@@ -273,8 +273,11 @@ export default function ClassicGame() {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    pickTrack(game.key, ctrl.signal).then(
-      (track) => setLoaded({ key: game.key, attempt, track }),
+    pickTrack(game.key, ctrl.signal, loadRecent()).then(
+      (track) => {
+        rememberTrack(track.id);
+        setLoaded({ key: game.key, attempt, track });
+      },
       (err: unknown) => {
         if (ctrl.signal.aborted) return;
         setLoaded({ key: game.key, attempt, error: err instanceof CatalogError ? err.kind : 'network' });
@@ -289,7 +292,7 @@ export default function ClassicGame() {
     const next = addGuess(game, guess);
     if (next === game) return;
     setGame(next);
-    if (daily) saveGame(next);
+    saveGame(next);
     if (isFinished(next)) {
       const updated = recordResult(stats, next);
       setStats(updated);
@@ -340,8 +343,9 @@ export default function ClassicGame() {
             track={current.track}
             game={game}
             onAnother={() => {
-              setDaily(false);
-              setGame({ key: randomSeed(), guesses: [] });
+              const next = newGame();
+              saveGame(next);
+              setGame(next);
             }}
           />
         ) : (

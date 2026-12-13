@@ -20,7 +20,7 @@ Il progetto nasce come fork di [Heardle Italia](https://github.com/DavideBri/hea
 
 | | Percorso | Come funziona |
 |---|---|---|
-| **Classica** | `/` | La canzone del giorno: sei tentativi, a ogni errore si sblocca un pezzo di brano in più (1, 2, 4, 8, 16, 30 secondi). |
+| **Classica** | `/` | Partite libere su un brano a caso: sei tentativi, a ogni errore si sblocca un pezzo di brano in più (1, 2, 4, 8, 16, 30 secondi). |
 | **Party – Regia** | `/party/host` | Il dispositivo dell'host. Sceglie fra **Online** e **In presenza**, comanda la partita e la proietta. |
 | **Party – Giocatore** | `/party/play` | Solo online: ognuno entra dal proprio telefono o tablet con il codice (o il QR). |
 | **Party – Schermo** | `/party/screen` | La vista per il pubblico, da mostrare sulla TV: niente comandi e mai la risposta prima della rivelazione. |
@@ -70,9 +70,10 @@ finisce nel bundle del browser, quindi lì non vanno mai messi segreti.
 
 ## Architettura
 
-- **Catalogo musicale** – `src/lib/catalog.ts` usa l'[iTunes Search API](https://performance-partners.apple.com/search-api),
-  pubblica e senza chiavi, che fornisce anteprime da 30 secondi. La canzone del giorno è scelta in modo deterministico
-  dalla data, quindi non serve un database condiviso. Per cambiare fornitore basta riscrivere questo file.
+- **Catalogo musicale** – il catalogo è curato dal backoffice `/admin` (Firestore) e pubblicato in `published/*`;
+  il gioco lo legge via REST e lo tiene in cache (`src/lib/published.ts`). Se non c'è un catalogo pubblicato,
+  `src/lib/catalog.ts` usa come riserva l'[iTunes Search API](https://performance-partners.apple.com/search-api),
+  pubblica e senza chiavi, che fornisce anteprime da 30 secondi.
 - **Party** – la Regia è l'unica autorità: playlist, risposte esatte e punteggi restano sul dispositivo dell'host.
   Online usa Firebase Realtime Database + accesso anonimo; in presenza Firebase serve solo se si collega uno Schermo
   con il codice. La Regia invia allo Schermo un'istantanea di ciò che il pubblico può vedere (`src/party/screenLink.ts`)

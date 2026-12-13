@@ -8,15 +8,12 @@ import {
   writeBatch,
   type Firestore,
 } from 'firebase/firestore/lite';
-import { dayKey } from '../classic/game';
-import { pickFromCatalog, pickLegacy, type Track } from '../lib/catalog';
+import type { Track } from '../lib/catalog';
 import {
   chunkDoc,
-  isDailySchedule,
   isPublishedMeta,
   META_DOC,
   PUBLISHED_COLLECTION,
-  type DailySchedule,
   type PublishedArtist,
   type PublishedMeta,
   type PublishedTrack,
@@ -47,11 +44,7 @@ export interface AdminArtist {
 }
 
 const ARTISTS = 'artists';
-const CONFIG = 'config';
-const DAILY_DOC = 'daily';
 const CHUNK_SIZE = 1000;
-const SCHEDULE_DAYS = 60;
-const KEEP_PAST_DAYS = 30;
 
 export const db: Firestore | null = firebaseApp ? getFirestore(firebaseApp) : null;
 
@@ -110,70 +103,10 @@ export async function loadMeta(): Promise<PublishedMeta | null> {
   return isPublishedMeta(meta) ? meta : null;
 }
 
-function addDays(key: string, days: number): string {
-  const d = new Date(Number(key.slice(0, 4)), Number(key.slice(4, 6)) - 1, Number(key.slice(6, 8)));
-  d.setDate(d.getDate() + days);
-  return dayKey(d);
-}
-
-/**
- * Calendario della canzone del giorno: oggi e i giorni passati non cambiano
- * mai (chi sta giocando non vede cambiare la canzone), i giorni futuri si
- * ricalcolano solo se il brano previsto non è più nel catalogo.
- */
-async function buildSchedule(
-  previous: DailySchedule | null,
-  catalog: { artists: PublishedArtist[]; tracks: PublishedTrack[] },
-): Promise<DailySchedule> {
-  const today = dayKey();
-  const oldest = addDays(today, -KEEP_PAST_DAYS);
-  const byId = new Map(catalog.tracks.map((t) => [t.id, t]));
-  const schedule: DailySchedule = {};
-
-  for (const [date, track] of Object.entries(previous ?? {})) {
-    if (date < oldest) continue;
-    if (date <= today) schedule[date] = track;
-    else {
-      const current = byId.get(track.id);
-      if (current) schedule[date] = current;
-    }
-  }
-
-  if (!schedule[today]) {
-    // Primo calendario: oggi resta la canzone che i giocatori stanno già vedendo.
-    if (!previous) {
-      try {
-        const legacy = await pickLegacy(today);
-        schedule[today] = byId.get(legacy.id) ?? { ...legacy, artistId: artistId(legacy.artist), rank: 0 };
-      } catch {
-        /* iTunes non risponde: si sceglie dal catalogo */
-      }
-    }
-    const fallback = schedule[today] ?? pickFromCatalog(catalog, today);
-    if (fallback) schedule[today] = fallback;
-  }
-
-  const used = new Set(Object.values(schedule).map((t) => t.id));
-  for (let i = 1; i <= SCHEDULE_DAYS; i++) {
-    const date = addDays(today, i);
-    if (schedule[date]) continue;
-    for (let n = 0; n < 30; n++) {
-      const track = pickFromCatalog(catalog, n ? `${date}:${n}` : date);
-      if (!track) break;
-      if (used.has(track.id) && n < 29) continue;
-      schedule[date] = track;
-      used.add(track.id);
-      break;
-    }
-  }
-  return schedule;
-}
-
 export interface PublishResult {
   version: number;
   artists: number;
   tracks: number;
-  today: PublishedTrack | undefined;
 }
 
 /** Pubblica gli artisti attivi e i brani approvati: da qui li legge il gioco. */
@@ -195,8 +128,6 @@ export async function publish(artists: AdminArtist[]): Promise<PublishResult> {
   if (tracks.length < 20) throw new Error('Servono almeno 20 brani approvati per pubblicare.');
 
   const previousMeta = await loadMeta();
-  const previousDaily = await readJsonDoc(CONFIG, DAILY_DOC);
-  const daily = await buildSchedule(isDailySchedule(previousDaily) ? previousDaily : null, { artists: published, tracks });
 
   const version = Date.now();
   const chunks: PublishedTrack[][] = [];
@@ -206,8 +137,7 @@ export async function publish(artists: AdminArtist[]): Promise<PublishResult> {
   for (const [i, chunk] of chunks.entries()) {
     await setDoc(doc(fs, PUBLISHED_COLLECTION, chunkDoc(version, i)), { data: JSON.stringify(chunk) });
   }
-  await setDoc(doc(fs, CONFIG, DAILY_DOC), { data: JSON.stringify(daily) });
-  const meta: PublishedMeta = { version, chunks: chunks.length, tracks: tracks.length, artists: published, daily };
+  const meta: PublishedMeta = { version, chunks: chunks.length, tracks: tracks.length, artists: published };
   await setDoc(doc(fs, PUBLISHED_COLLECTION, META_DOC), { data: JSON.stringify(meta) });
 
   if (previousMeta) {
@@ -215,5 +145,5 @@ export async function publish(artists: AdminArtist[]): Promise<PublishResult> {
     for (let i = 0; i < previousMeta.chunks; i++) batch.delete(doc(fs, PUBLISHED_COLLECTION, chunkDoc(previousMeta.version, i)));
     await batch.commit();
   }
-  return { version, artists: published.length, tracks: tracks.length, today: daily[dayKey()] };
+  return { version, artists: published.length, tracks: tracks.length };
 }
