@@ -139,39 +139,54 @@ function findArtist(catalog: PublishedCatalog, name: string) {
   return catalog.artists.find((a) => normalize(a.name) === wanted || a.id === name);
 }
 
-export interface GameTheme {
+export interface GameTag {
   name: string;
   count: number;
-  /** Primo e ultimo anno dei brani del tema, se noti. */
+  /** Primo e ultimo anno dei brani col tag, se noti. */
   from: number | null;
   to: number | null;
 }
 
-/** Temi del Party: uno per ogni lista importata nel backoffice (solo col catalogo pubblicato). */
-export async function gameThemes(signal?: AbortSignal): Promise<GameTheme[]> {
-  const catalog = await loadPublished(signal);
-  const map = new Map<string, GameTheme>();
-  for (const t of catalog?.tracks ?? []) {
-    for (const name of t.themes ?? []) {
-      const theme = map.get(name) ?? { name, count: 0, from: null, to: null };
-      theme.count++;
-      if (t.year) {
-        theme.from = theme.from === null ? t.year : Math.min(theme.from, t.year);
-        theme.to = theme.to === null ? t.year : Math.max(theme.to, t.year);
-      }
-      map.set(name, theme);
-    }
-  }
-  return [...map.values()].filter((t) => t.count >= 4).sort((a, b) => a.name.localeCompare(b.name, 'it'));
+export interface TagIndex {
+  tags: GameTag[];
+  /** Quanti brani hanno almeno uno dei tag scelti. */
+  count: (selected: readonly string[]) => number;
 }
 
-/** Brani del catalogo pubblicato raggruppati per artista, filtrati per tema (null = tutti). */
-export async function themePools(theme: string | null, signal?: AbortSignal): Promise<{ pools: Track[][]; all: Track[] } | null> {
+const hasAnyTag = (t: PublishedTrack, selected: readonly string[]) => (t.tags ?? []).some((tag) => selected.includes(tag));
+
+/** Tag del catalogo pubblicato, per scegliere la musica del Party (vuoto senza catalogo). */
+export async function gameTags(signal?: AbortSignal): Promise<TagIndex> {
+  const catalog = await loadPublished(signal);
+  const tracks = catalog?.tracks ?? [];
+  const map = new Map<string, GameTag>();
+  for (const t of tracks) {
+    for (const name of t.tags ?? []) {
+      const tag = map.get(name) ?? { name, count: 0, from: null, to: null };
+      tag.count++;
+      if (t.year) {
+        tag.from = tag.from === null ? t.year : Math.min(tag.from, t.year);
+        tag.to = tag.to === null ? t.year : Math.max(tag.to, t.year);
+      }
+      map.set(name, tag);
+    }
+  }
+  return {
+    tags: [...map.values()].filter((t) => t.count >= 4).sort((a, b) => a.name.localeCompare(b.name, 'it')),
+    count: (selected) => tracks.filter((t) => hasAnyTag(t, selected)).length,
+  };
+}
+
+/**
+ * Brani del catalogo pubblicato raggruppati per artista: quelli con almeno uno
+ * dei tag scelti (nessun tag = tutto il catalogo).
+ */
+export async function tagPools(selected: readonly string[], signal?: AbortSignal): Promise<{ pools: Track[][]; all: Track[] } | null> {
   const catalog = await loadPublished(signal);
   if (!catalog?.tracks.length) return null;
   const byArtist = new Map<string, PublishedTrack[]>();
   for (const t of catalog.tracks) {
-    if (theme && !(t.themes ?? []).includes(theme)) continue;
+    if (selected.length && !hasAnyTag(t, selected)) continue;
     byArtist.set(t.artistId, [...(byArtist.get(t.artistId) ?? []), t]);
   }
   const pools = [...byArtist.values()].map((list) => list.sort((a, b) => a.rank - b.rank));

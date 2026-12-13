@@ -29,6 +29,7 @@ import { ScreenView } from './ScreenView';
 import { Notice } from './ui';
 import { useWakeLock } from './useWakeLock';
 import { recordStats } from '../lib/stats';
+import { allowedRounds, RematchTags, saveLastTags, useGameTags } from './TagPicker';
 
 /** Stato della partita online: vive solo sul dispositivo dell'host (risposte esatte comprese). */
 export interface OnlineSave {
@@ -40,8 +41,8 @@ export interface OnlineSave {
   scores: Record<string, Score>;
   /** true se anche l'host gioca da questo dispositivo. */
   plays: boolean;
-  /** Tema scelto (lista del backoffice); assente = tutte le canzoni. */
-  theme?: string | null;
+  /** Tag scelti per la musica (almeno uno dei tag); vuoto o assente = tutto il catalogo. */
+  tags?: string[];
 }
 
 export const ONLINE_KEY = 'icu:host:v1';
@@ -54,7 +55,7 @@ export function isOnlineSave(v: unknown): v is OnlineSave {
     typeof v.index === 'number' &&
     typeof v.phase === 'string' &&
     typeof v.plays === 'boolean' &&
-    (v.theme === undefined || v.theme === null || typeof v.theme === 'string') &&
+    (v.tags === undefined || (Array.isArray(v.tags) && v.tags.every((t) => typeof t === 'string'))) &&
     Array.isArray(v.rounds) &&
     v.rounds.every(isRound) &&
     isRecord(v.scores) &&
@@ -68,6 +69,9 @@ export default function HostOnline({ uid, initial, onExit }: { uid: string; init
   const [save, setSave] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [rounds, setRounds] = useState<number>(initial.total);
+  const { index: tagIndex } = useGameTags();
+  const [nextTags, setNextTags] = useState<string[]>(initial.tags ?? []);
+  const nextAllowed = allowedRounds(tagIndex, nextTags);
   const [sent, setSent] = useState<{ roundId: string; choice: number } | null>(null);
   const [screenAudio, setScreenAudio] = useScreenAudioSetting();
   const audio = useHostAudio(!screenAudio);
@@ -97,7 +101,7 @@ export default function HostOnline({ uid, initial, onExit }: { uid: string; init
 
   const playlist = usePlaylist(save.phase === 'lobby' && save.rounds.length === 0, save.total, (list) =>
     setSave((s) => (s.phase === 'lobby' ? { ...s, rounds: list, total: list.length } : s)),
-    save.theme ?? null,
+    save.tags ?? [],
   );
 
   const beginRound = (base: OnlineSave, index: number) => {
@@ -174,8 +178,10 @@ export default function HostOnline({ uid, initial, onExit }: { uid: string; init
   const again = () => {
     audio.stop();
     revealedRef.current = null;
-    setSave({ ...save, rounds: [], total: rounds, index: 0, phase: 'lobby', scores: {} });
-    resetRoom(save.code, rounds).catch(() => setError(LOST));
+    const total = nextAllowed.includes(rounds) ? rounds : (nextAllowed[nextAllowed.length - 1] ?? rounds);
+    if (tagIndex.tags.length) saveLastTags(nextTags);
+    setSave({ ...save, rounds: [], total, index: 0, phase: 'lobby', scores: {}, tags: nextTags });
+    resetRoom(save.code, total).catch(() => setError(LOST));
   };
 
   const close = () => {
@@ -271,6 +277,7 @@ export default function HostOnline({ uid, initial, onExit }: { uid: string; init
         )}
         {save.phase === 'final' && (
           <>
+            <RematchTags index={tagIndex} selected={nextTags} onChange={setNextTags} />
             <span className="flex items-center gap-2">
               {ROUND_CHOICES.map((n) => (
                 <button
@@ -278,14 +285,15 @@ export default function HostOnline({ uid, initial, onExit }: { uid: string; init
                   type="button"
                   aria-pressed={n === rounds}
                   aria-label={`${n} canzoni`}
+                  disabled={!nextAllowed.includes(n)}
                   onClick={() => setRounds(n)}
-                  className={`h-12 w-12 cursor-pointer rounded-xl font-black ${n === rounds ? 'bg-brand ring-2 ring-white' : 'bg-surface'}`}
+                  className={`h-12 w-12 cursor-pointer rounded-xl font-black disabled:cursor-not-allowed disabled:opacity-35 ${n === rounds ? 'bg-brand ring-2 ring-white' : 'bg-surface'}`}
                 >
                   {n}
                 </button>
               ))}
             </span>
-            <button type="button" className={big} onClick={again} autoFocus>
+            <button type="button" className={big} onClick={again} disabled={tagIndex.tags.length > 0 && (!nextTags.length || !nextAllowed.length)} autoFocus>
               Gioca ancora
             </button>
             <button type="button" className="btn btn-muted py-4!" onClick={close}>

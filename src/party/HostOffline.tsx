@@ -24,6 +24,7 @@ import { Leaderboard } from './ScreenView';
 import { Notice } from './ui';
 import { useWakeLock } from './useWakeLock';
 import { recordStats } from '../lib/stats';
+import { allowedRounds, RematchTags, saveLastTags, useGameTags } from './TagPicker';
 
 export interface OfflinePlayer {
   id: string;
@@ -46,8 +47,8 @@ export interface OfflineSave {
   winner: string | null;
   /** Codice della stanza, solo se è stato collegato uno Schermo remoto. */
   code: string | null;
-  /** Tema scelto (lista del backoffice); assente = tutte le canzoni. */
-  theme?: string | null;
+  /** Tag scelti per la musica (almeno uno dei tag); vuoto o assente = tutto il catalogo. */
+  tags?: string[];
 }
 
 export const OFFLINE_KEY = 'icu:presenter:v1';
@@ -70,7 +71,7 @@ export function isOfflineSave(v: unknown): v is OfflineSave {
     v.players.every(isOfflinePlayer) &&
     (v.winner === null || typeof v.winner === 'string') &&
     (v.code === null || typeof v.code === 'string') &&
-    (v.theme === undefined || v.theme === null || typeof v.theme === 'string')
+    (v.tags === undefined || (Array.isArray(v.tags) && v.tags.every((t) => typeof t === 'string')))
   );
 }
 
@@ -140,6 +141,9 @@ export function PlayerEditor({ players, onChange }: { players: OfflinePlayer[]; 
 export default function HostOffline({ initial, onExit }: { initial: OfflineSave; onExit: () => void }) {
   const [save, setSave] = useState(initial);
   const [rounds, setRounds] = useState<number>(initial.total);
+  const { index: tagIndex } = useGameTags();
+  const [nextTags, setNextTags] = useState<string[]>(initial.tags ?? []);
+  const nextAllowed = allowedRounds(tagIndex, nextTags);
   const [showAnswer, setShowAnswer] = useState(false);
   const [screenAudio, setScreenAudio] = useScreenAudioSetting();
   const audio = useHostAudio(!screenAudio);
@@ -150,7 +154,7 @@ export default function HostOffline({ initial, onExit }: { initial: OfflineSave;
 
   const playlist = usePlaylist(save.phase === 'lobby' && save.rounds.length === 0, save.total, (list) =>
     setSave((s) => (s.phase === 'lobby' ? { ...s, rounds: list, total: list.length } : s)),
-    save.theme ?? null,
+    save.tags ?? [],
   );
 
   const round = save.rounds[save.index];
@@ -220,7 +224,19 @@ export default function HostOffline({ initial, onExit }: { initial: OfflineSave;
 
   const again = () => {
     audio.stop();
-    setSave({ ...save, rounds: [], total: rounds, index: 0, step: 0, phase: 'lobby', winner: null, players: save.players.map((p) => ({ ...p, score: 0, delta: 0 })) });
+    const total = nextAllowed.includes(rounds) ? rounds : (nextAllowed[nextAllowed.length - 1] ?? rounds);
+    if (tagIndex.tags.length) saveLastTags(nextTags);
+    setSave({
+      ...save,
+      rounds: [],
+      total,
+      index: 0,
+      step: 0,
+      phase: 'lobby',
+      winner: null,
+      tags: nextTags,
+      players: save.players.map((p) => ({ ...p, score: 0, delta: 0 })),
+    });
   };
 
   const close = () => {
@@ -395,6 +411,7 @@ export default function HostOffline({ initial, onExit }: { initial: OfflineSave;
         <section className="space-y-5">
           <h2 className="text-center text-3xl font-black">🏆 Classifica finale</h2>
           <Leaderboard rows={rows} showDelta={false} limit={MAX_OFFLINE_PLAYERS} />
+          <RematchTags index={tagIndex} selected={nextTags} onChange={setNextTags} />
           <fieldset className="flex items-center justify-center gap-2">
             <legend className="sr-only">Quante canzoni?</legend>
             {ROUND_CHOICES.map((n) => (
@@ -403,14 +420,15 @@ export default function HostOffline({ initial, onExit }: { initial: OfflineSave;
                 type="button"
                 aria-pressed={n === rounds}
                 aria-label={`${n} canzoni`}
+                disabled={!nextAllowed.includes(n)}
                 onClick={() => setRounds(n)}
-                className={`h-12 w-12 cursor-pointer rounded-xl font-black ${n === rounds ? 'bg-brand ring-2 ring-white' : 'bg-surface'}`}
+                className={`h-12 w-12 cursor-pointer rounded-xl font-black disabled:cursor-not-allowed disabled:opacity-35 ${n === rounds ? 'bg-brand ring-2 ring-white' : 'bg-surface'}`}
               >
                 {n}
               </button>
             ))}
           </fieldset>
-          <button type="button" className={big} onClick={again}>
+          <button type="button" className={big} onClick={again} disabled={tagIndex.tags.length > 0 && (!nextTags.length || !nextAllowed.length)}>
             Gioca ancora
           </button>
           <button type="button" className="btn btn-muted w-full" onClick={close}>
