@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { HeartIcon, HelpIcon, InfoIcon, PlayIcon, SquareIcon, StatsIcon, StopIcon, UsersIcon, CloseIcon } from '../components/icons';
 import { CatalogError, pickTrack, sameSong, trackLabel, type Track } from '../lib/catalog';
 import { Link } from '../lib/router';
+import { classicFields, recordStats } from '../lib/stats';
 import { useClip } from '../lib/useClip';
 import {
   addGuess,
@@ -294,6 +295,7 @@ export default function ClassicGame() {
     setGame(next);
     saveGame(next);
     if (isFinished(next)) {
+      if (current && 'track' in current) recordStats(current.track.id, classicFields(next.guesses.findIndex((g) => g.kind === 'correct')));
       const updated = recordResult(stats, next);
       setStats(updated);
       saveStats(updated);

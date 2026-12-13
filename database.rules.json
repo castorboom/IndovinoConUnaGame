@@ -2,6 +2,18 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "stats": {
+      ".read": "auth != null && auth.token.email === 'castorboom@gmail.com' && auth.token.email_verified === true",
+      "tracks": {
+        "$id": {
+          ".validate": "$id.matches(/^[0-9]{1,15}$/)",
+          "$field": {
+            ".write": "newData.exists() && $field.matches(/^(cp|cw|c[0-5]|pp|pg)$/)",
+            ".validate": "newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1"
+          }
+        }
+      }
+    },
     "rooms": {
       "$code": {
         ".write": "auth != null && $code.matches(/^[A-Z2-9]{4}$/) && ((data.exists() && data.child('meta/host').val() === auth.uid) || ((!data.exists() || data.child('meta/createdAt').val() < now - 43200000) && newData.child('meta/host').val() === auth.uid))",

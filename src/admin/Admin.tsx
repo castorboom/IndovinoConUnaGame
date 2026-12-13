@@ -3,11 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ARTISTS } from '../lib/artists';
 import { CatalogError, fetchArtistTracks } from '../lib/catalog';
 import type { PublishedMeta } from '../lib/published';
+import { summarize, type TrackStats } from '../lib/stats';
 import { Link } from '../lib/router';
 import { auth, firebaseConfigured } from '../party/firebase';
 import { parseTags, type Difficulty } from './csv';
 import { CsvImport } from './CsvImport';
-import { ADMIN_EMAIL, artistId, loadArtists, loadMeta, publish, saveArtist, type AdminArtist, type AdminTrack, type TrackStatus } from './store';
+import { ADMIN_EMAIL, artistId, loadArtists, loadMeta, loadTrackStats, publish, saveArtist, type AdminArtist, type AdminTrack, type TrackStatus } from './store';
 
 /** Brani approvati di default all'import: gli stessi che il gioco usava finora. */
 const APPROVED_ON_IMPORT = 40;
@@ -123,12 +124,15 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('catalog');
+  const [stats, setStats] = useState<Map<number, TrackStats>>(new Map());
   const stop = useRef(false);
 
   const reload = useCallback(async () => {
     const [list, m] = await Promise.all([loadArtists(), loadMeta()]);
     setArtists(list);
     setMeta(m);
+    // Le statistiche sono un di più: se non si leggono, il backoffice funziona comunque.
+    loadTrackStats().then(setStats, () => undefined);
   }, []);
 
   useEffect(() => {
@@ -266,7 +270,9 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
         ))}
       </nav>
 
-      {tab === 'catalog' && <Catalog artists={artists} busy={Boolean(busy)} onChange={(a) => void update(a)} onAdd={(name) => void runImport([name], false)} />}
+      {tab === 'catalog' && (
+        <Catalog artists={artists} stats={stats} busy={Boolean(busy)} onChange={(a) => void update(a)} onAdd={(name) => void runImport([name], false)} />
+      )}
       {tab === 'review' && <ReviewQueue artists={artists} onChange={(list) => list.forEach((a) => void update(a))} />}
       {tab === 'import' && <CsvImport artists={artists} onImported={merge} />}
     </div>
@@ -287,11 +293,13 @@ const STATUS_LABEL: Record<TrackStatus, string> = { pending: 'Da rivedere', appr
 
 function Catalog({
   artists,
+  stats,
   busy,
   onChange,
   onAdd,
 }: {
   artists: AdminArtist[];
+  stats: Map<number, TrackStats>;
   busy: boolean;
   onChange: (next: AdminArtist) => void;
   onAdd: (name: string) => void;
@@ -354,6 +362,7 @@ function Catalog({
             open={open === artist.id || Boolean(q && !artist.name.toLowerCase().includes(q))}
             highlight={q}
             theme={theme}
+            stats={stats}
             onToggleOpen={() => setOpen(open === artist.id ? null : artist.id)}
             onChange={onChange}
           />
@@ -368,6 +377,7 @@ function ArtistRow({
   open,
   highlight,
   theme,
+  stats,
   onToggleOpen,
   onChange,
 }: {
@@ -375,6 +385,7 @@ function ArtistRow({
   open: boolean;
   highlight: string;
   theme: string;
+  stats: Map<number, TrackStats>;
   onToggleOpen: () => void;
   onChange: (next: AdminArtist) => void;
 }) {
@@ -405,7 +416,7 @@ function ArtistRow({
       {open && (
         <ol className="grid gap-2 border-t border-mg p-3">
           {visible.map((t) => (
-            <TrackLine key={t.id} track={t} artistName={artist.name} onChange={setTrack} />
+            <TrackLine key={t.id} track={t} artistName={artist.name} stats={stats.get(t.id)} onChange={setTrack} />
           ))}
         </ol>
       )}
@@ -413,8 +424,19 @@ function ArtistRow({
   );
 }
 
-function TrackLine({ track, artistName, onChange }: { track: AdminTrack; artistName: string; onChange: (next: AdminTrack) => void }) {
+function TrackLine({
+  track,
+  artistName,
+  stats,
+  onChange,
+}: {
+  track: AdminTrack;
+  artistName: string;
+  stats: TrackStats | undefined;
+  onChange: (next: AdminTrack) => void;
+}) {
   const [tags, setTags] = useState(track.tags.join(', '));
+  const summary = summarize(stats);
   return (
     <li className="grid gap-2 rounded-lg p-2 text-sm ring-1 ring-mg/50 sm:grid-cols-[1fr_auto]">
       <div className="min-w-0">
@@ -482,6 +504,19 @@ function TrackLine({ track, artistName, onChange }: { track: AdminTrack; artistN
             </span>
           ))}
         </div>
+        {summary && (
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-line">
+            <span>
+              {summary.plays} partite · indovinata {Math.round(summary.rate * 100)}%
+              {summary.avgAttempt !== null && ` · in media al ${summary.avgAttempt.toFixed(1).replace('.', ',')}° tentativo`}
+            </span>
+            {summary.suggested && summary.suggested !== track.difficulty && (
+              <button className="rounded bg-mg px-2 py-0.5 text-fg" onClick={() => onChange({ ...track, difficulty: summary.suggested ?? undefined })}>
+                Imposta «{summary.suggested}» (suggerita)
+              </button>
+            )}
+          </div>
+        )}
       </div>
       <audio src={track.previewUrl} controls preload="none" className="h-8 w-48 self-center" />
     </li>

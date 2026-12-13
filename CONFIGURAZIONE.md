@@ -50,6 +50,9 @@ stessa finestra/browser); non funzionano il Party online e lo Schermo collegato 
 | App Check | non attivo |
 | Emulatori | Auth su `9099`, Database su `9000`, progetto demo `demo-indovino` |
 
+Statistiche anonime in `stats/tracks/{idBrano}`: solo contatori (`cp`/`cw`/`c0`…`c5` classica, `pp`/`pg` Party) che le regole
+consentono di incrementare di 1; le legge solo l'amministratore dal backoffice.
+
 Struttura del database (`rooms/{codice}`): `meta`, `state`, `players`, `scores`, `answers`, `screen`. Il codice stanza
 è di 4 caratteri fra `A-Z` e `2-9`, esclusi `I`, `O`, `0`, `1`.
 

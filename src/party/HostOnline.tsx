@@ -28,6 +28,7 @@ import { useScreenPublisher } from './screenLink';
 import { ScreenView } from './ScreenView';
 import { Notice } from './ui';
 import { useWakeLock } from './useWakeLock';
+import { recordStats } from '../lib/stats';
 
 /** Stato della partita online: vive solo sul dispositivo dell'host (risposte esatte comprese). */
 export interface OnlineSave {
@@ -121,6 +122,8 @@ export default function HostOnline({ uid, initial, onExit }: { uid: string; init
     const startedAt = st?.roundId === id && st.startedAt ? st.startedAt : Date.now() + off;
     const scores = scoreRound(s.scores, Object.keys(p), a, round.correct, startedAt);
     setSave({ ...s, phase: 'reveal', scores });
+    const guessed = Object.keys(p).some((uid) => scores[uid]?.correct);
+    recordStats(round.track.id, guessed ? ['pp', 'pg'] : ['pp']);
     try {
       await publishReveal(
         s.code,

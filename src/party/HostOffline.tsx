@@ -23,6 +23,7 @@ import { useScreenPublisher } from './screenLink';
 import { Leaderboard } from './ScreenView';
 import { Notice } from './ui';
 import { useWakeLock } from './useWakeLock';
+import { recordStats } from '../lib/stats';
 
 export interface OfflinePlayer {
   id: string;
@@ -194,6 +195,8 @@ export default function HostOffline({ initial, onExit }: { initial: OfflineSave;
   };
 
   const reveal = (winnerId: string | null) => {
+    const played = save.rounds[save.index];
+    if (played && save.phase === 'question') recordStats(played.track.id, winnerId ? ['pp', 'pg'] : ['pp']);
     if (!track) return;
     const gain = stepPoints(save.step);
     audio.play(track.previewUrl, 30); // dopo la rivelazione si ascolta tutto il pezzo

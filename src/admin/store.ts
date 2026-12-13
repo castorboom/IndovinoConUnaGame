@@ -20,7 +20,9 @@ import {
   type PublishedTrack,
 } from '../lib/published';
 import { isRecord } from '../lib/text';
-import { firebaseApp } from '../party/firebase';
+import { get, ref } from 'firebase/database';
+import type { TrackStats } from '../lib/stats';
+import { db as rtdb, firebaseApp } from '../party/firebase';
 
 /** L'unico account che può usare il backoffice (le regole di Firestore lo ripetono). */
 export const ADMIN_EMAIL = 'castorboom@gmail.com';
@@ -119,6 +121,22 @@ async function readJsonDoc(col: string, id: string): Promise<unknown> {
   } catch {
     return null;
   }
+}
+
+/** Statistiche anonime per brano (Realtime Database, leggibili solo dall'amministratore). */
+export async function loadTrackStats(): Promise<Map<number, TrackStats>> {
+  const out = new Map<number, TrackStats>();
+  if (!rtdb) return out;
+  const snap = await get(ref(rtdb, 'stats/tracks'));
+  const value: unknown = snap.val();
+  if (!isRecord(value)) return out;
+  for (const [id, raw] of Object.entries(value)) {
+    if (!isRecord(raw) || !/^\d+$/.test(id)) continue;
+    const stats: TrackStats = {};
+    for (const [k, v] of Object.entries(raw)) if (typeof v === 'number') stats[k as keyof TrackStats] = v;
+    out.set(Number(id), stats);
+  }
+  return out;
 }
 
 export async function loadMeta(): Promise<PublishedMeta | null> {
