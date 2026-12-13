@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { parseTrack, sameSong } from './catalog';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { parseTrack, sameSong, searchTracks } from './catalog';
 import { seeded, shuffle } from './rng';
 import { baseTitle, isAlternateVersion, normalize, primaryArtist } from './text';
 
@@ -68,5 +68,28 @@ describe('rng', () => {
     expect(shuffle(items, seeded('20261213'))).toEqual(shuffle(items, seeded('20261213')));
     expect(shuffle(items, seeded('20261213'))).not.toEqual(shuffle(items, seeded('20261214')));
     expect([...shuffle(items, seeded('x'))].sort()).toEqual(items);
+  });
+});
+
+describe('searchTracks', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('mostra una sola riga per canzone anche se è in più album o versioni', async () => {
+    const song = (trackId: number, trackName: string, artistName = 'Vasco Rossi') => ({ ...raw, trackId, trackName, artistName });
+    const results = [
+      song(1, 'Albachiara'),
+      song(2, 'Albachiara'), // altro album
+      song(3, 'Albachiara (Remastered 2017)'),
+      song(4, 'Albachiara - Live'),
+      song(5, 'Sally (Live)'), // esiste solo la versione live: deve restare selezionabile
+      song(6, 'Albachiara', 'Artista Fuori Elenco'),
+    ];
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ results }))));
+    const found = await searchTracks('albachiara');
+    expect(found.map((t) => `${t.artist} – ${t.title}`)).toEqual(['Vasco Rossi – Albachiara', 'Vasco Rossi – Sally']);
+    // Qualunque edizione sia la canzone da indovinare, la riga scelta è giusta.
+    for (const edition of results.slice(0, 4)) {
+      expect(sameSong(found[0]!, { id: edition.trackId, artist: edition.artistName, title: edition.trackName })).toBe(true);
+    }
   });
 });

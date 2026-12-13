@@ -175,7 +175,12 @@ export async function searchTracks(term: string, signal?: AbortSignal): Promise<
   const hit = searchCache.get(key);
   if (hit) return hit;
   const found = await query({ term: term.trim().slice(0, 80), limit: '50' }, signal);
-  const tracks = dedupe(found.filter((t) => inRoster(t) && !isAlternateVersion(t.title))).slice(0, 12);
+  // Una sola riga per canzone: album, remaster e versioni live diverse dello
+  // stesso brano vengono fuse e mostrate col titolo "pulito", così non serve
+  // azzeccare anche l'edizione giusta (vedi sameSong).
+  const tracks = dedupe(found.filter(inRoster))
+    .map((t) => ({ ...t, title: baseTitle(t.title) }))
+    .slice(0, 12);
   searchCache.set(key, tracks);
   return tracks;
 }

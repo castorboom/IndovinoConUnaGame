@@ -46,7 +46,7 @@ test('party: host su TV, due giocatori, partita completa', async ({ browser }) =
 
   // Round 1: Anna indovina, Bea sbaglia; quando hanno risposto tutti si rivela da solo.
   await expect(host.getByRole('heading', { name: /Canzone 1/ })).toBeVisible();
-  expect(await host.evaluate(() => performance.getEntriesByType('resource').some((e) => e.name.includes('/preview/')))).toBe(true);
+  await expect.poll(() => host.evaluate(() => performance.getEntriesByType('resource').some((e) => e.name.includes('/preview/')))).toBe(true);
   await expect(anna.getByText('Canzone 1 di 5')).toBeVisible();
   await host.screenshot({ path: 'test-results/party-question.png' });
   await anna.screenshot({ path: 'test-results/party-player-question.png' });
