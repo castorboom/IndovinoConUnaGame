@@ -7,6 +7,8 @@ export interface Track {
   previewUrl: string;
   artwork: string;
   url: string;
+  /** Durata del brano intero (solo dai risultati iTunes, per gli abbinamenti). */
+  durationMs?: number;
 }
 
 export function isTrack(value: unknown): value is Track {

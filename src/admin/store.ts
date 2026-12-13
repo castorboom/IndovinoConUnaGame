@@ -40,6 +40,10 @@ export interface AdminTrack extends Track {
   /** Temi del Party: ogni lista importata è un tema. */
   themes: string[];
   match?: MatchQuality | undefined;
+  /** Dati Spotify, quando il brano è stato identificato lì. */
+  isrc?: string | undefined;
+  spotifyId?: string | undefined;
+  popularity?: number | undefined;
 }
 
 /**

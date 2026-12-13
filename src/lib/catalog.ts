@@ -53,6 +53,7 @@ export function parseTrack(raw: unknown): Track | null {
     previewUrl,
     artwork: artwork.replace(/\/\d+x\d+bb\./, '/600x600bb.'),
     url: httpsUrl(raw.trackViewUrl, ['apple.com']) ?? '',
+    ...(typeof raw.trackTimeMillis === 'number' ? { durationMs: raw.trackTimeMillis } : {}),
   };
 }
 

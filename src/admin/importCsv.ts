@@ -1,6 +1,7 @@
 import { CatalogError, searchItunes, songKey, type Track } from '../lib/catalog';
 import { baseTitle, isAlternateVersion, normalize, primaryArtist } from '../lib/text';
 import { artistId, type CsvRow } from './csv';
+import type { SpotifyClient, SpotifyTrack } from './spotify';
 import type { AdminArtist, AdminTrack, MatchQuality } from './store';
 
 /**
@@ -42,6 +43,56 @@ export function bestMatch(row: Pick<CsvRow, 'artist' | 'title'>, results: Track[
   return anyTitle ? { track: anyTitle, match: 'uncertain' } : null;
 }
 
+/** Tolleranza sulla durata fra Spotify e iTunes per dire che è la stessa registrazione. */
+const SAME_DURATION_MS = 3000;
+
+/** Difficoltà proposta dalla popolarità Spotify (0-100): modificabile a mano. */
+export function difficultyFromPopularity(popularity: number | null): 'facile' | 'media' | 'difficile' | undefined {
+  if (popularity === null) return undefined;
+  if (popularity >= 65) return 'facile';
+  if (popularity >= 40) return 'media';
+  return 'difficile';
+}
+
+const spotifyArtist = (t: SpotifyTrack) => t.artists[0] ?? '';
+
+/** Il risultato Spotify che corrisponde alla riga (stesso artista e titolo), il più popolare. */
+export function bestSpotify(row: Pick<CsvRow, 'artist' | 'title'>, results: SpotifyTrack[]): SpotifyTrack | null {
+  const wantArtist = normalize(row.artist);
+  const wantTitle = normalize(baseTitle(row.title));
+  const byArtist = results.filter((t) => t.artists.some((a) => normalize(a) === wantArtist));
+  const rank = (t: SpotifyTrack) => (isAlternateVersion(t.name) ? 1000 : 0) - (t.popularity ?? 0);
+  const sorted = [...byArtist].sort((a, b) => rank(a) - rank(b));
+  return (
+    sorted.find((t) => normalize(baseTitle(t.name)) === wantTitle) ??
+    sorted.find((t) => {
+      const title = normalize(baseTitle(t.name));
+      return title.includes(wantTitle) || wantTitle.includes(title);
+    }) ??
+    null
+  );
+}
+
+/**
+ * Anteprima iTunes per un brano identificato su Spotify: certa se artista e
+ * titolo coincidono e la durata è la stessa (±3 s), così live e remix con lo
+ * stesso titolo non passano.
+ */
+export function matchSpotifyOnItunes(sp: SpotifyTrack, results: Track[]): { track: Track; match: MatchQuality } | null {
+  const wantArtist = normalize(spotifyArtist(sp));
+  const wantTitle = normalize(baseTitle(sp.name));
+  const candidates = results.filter(
+    (t) =>
+      (normalize(primaryArtist(t.artist)) === wantArtist || normalize(t.artist) === wantArtist) &&
+      normalize(baseTitle(t.title)) === wantTitle,
+  );
+  const gap = (t: Track) => (t.durationMs && sp.durationMs ? Math.abs(t.durationMs - sp.durationMs) : Infinity);
+  const closest = [...candidates].sort((a, b) => gap(a) - gap(b))[0];
+  if (closest) return { track: closest, match: gap(closest) <= SAME_DURATION_MS ? 'exact' : 'uncertain' };
+  const fallback = bestMatch({ artist: spotifyArtist(sp), title: sp.name }, results);
+  return fallback ? { track: fallback.track, match: 'uncertain' } : null;
+}
+
 function withTheme(track: AdminTrack, theme: string): AdminTrack {
   return theme && !track.themes.includes(theme) ? { ...track, themes: [...track.themes, theme] } : track;
 }
@@ -68,6 +119,7 @@ export async function planImport(
   theme: string,
   onProgress: (done: number, total: number) => void,
   shouldStop: () => boolean,
+  spotify: SpotifyClient | null = null,
 ): Promise<PlanAction[]> {
   const existing = new Map<string, { artist: AdminArtist; track: AdminTrack }>();
   for (const artist of artists) for (const track of artist.tracks) existing.set(songKey(track), { artist, track });
@@ -96,22 +148,35 @@ export async function planImport(
       continue;
     }
 
+    // 1) Spotify identifica il brano (dal link del file o cercando artista e titolo).
+    let sp: SpotifyTrack | null = null;
+    if (spotify) {
+      try {
+        if (row.spotify) sp = await spotify.track(row.spotify);
+        sp ??= bestSpotify(row, await spotify.search(row.artist, baseTitle(row.title)));
+      } catch {
+        sp = null; // Spotify non risponde: si prosegue solo con iTunes
+      }
+    }
+
+    // 2) iTunes fornisce l'anteprima audio.
     if (lookups++) await wait(LOOKUP_DELAY);
+    const term = sp ? `${spotifyArtist(sp)} ${baseTitle(sp.name)}` : `${row.artist} ${baseTitle(row.title)}`;
     let results: Track[];
     try {
-      results = await searchItunes(`${row.artist} ${baseTitle(row.title)}`);
+      results = await searchItunes(term);
     } catch (err) {
       if (err instanceof CatalogError && err.kind === 'rate') {
         await wait(60_000);
-        results = await searchItunes(`${row.artist} ${baseTitle(row.title)}`).catch(() => []);
+        results = await searchItunes(term).catch(() => []);
       } else {
         plan.push({ kind: 'not-found', row, reason: 'errore di rete' });
         continue;
       }
     }
-    const best = bestMatch(row, results);
+    const best = sp ? matchSpotifyOnItunes(sp, results) : bestMatch(row, results);
     if (!best) {
-      plan.push({ kind: 'not-found', row, reason: 'nessuna anteprima su iTunes' });
+      plan.push({ kind: 'not-found', row, reason: sp ? 'su Spotify c’è, ma senza anteprima su iTunes' : 'nessuna anteprima su iTunes' });
       continue;
     }
     // Il brano trovato potrebbe essere già in catalogo con un titolo leggermente diverso.
@@ -124,7 +189,21 @@ export async function planImport(
       );
       continue;
     }
-    const track: AdminTrack = withRow({ ...best.track, status: 'pending', tags: [], themes: [], match: best.match }, row, theme, true);
+    const { durationMs: _duration, ...preview } = best.track;
+    void _duration;
+    const base: AdminTrack = {
+      ...preview,
+      status: 'pending',
+      tags: [],
+      themes: [],
+      match: best.match,
+      year: sp?.year ?? undefined,
+      difficulty: difficultyFromPopularity(sp?.popularity ?? null),
+      isrc: sp?.isrc ?? undefined,
+      spotifyId: sp?.id,
+      popularity: sp?.popularity ?? undefined,
+    };
+    const track = withRow(base, row, theme, true);
     plan.push({ kind: 'insert', row, track, artistId: artistId(row.artist), artistName: row.artist });
   }
   onProgress(rows.length, rows.length);

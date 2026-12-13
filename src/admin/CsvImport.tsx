@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { normalize } from '../lib/text';
 import { autoMap, buildRows, checkMapping, FIELD_LABELS, parseTable, type Field, type Table } from './csv';
 import { applyPlan, LOOKUP_DELAY, planImport, type ImportMode, type PlanAction } from './importCsv';
+import { spotifyClient, spotifyStatus } from './spotify';
 import { saveArtist, type AdminArtist } from './store';
 
 const FIELDS = Object.keys(FIELD_LABELS) as Field[];
@@ -33,6 +34,12 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
   const [progress, setProgress] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const stop = useRef(false);
+  const [spotifyOk, setSpotifyOk] = useState<boolean | null>(null);
+  const [useSpotify, setUseSpotify] = useState(true);
+
+  useEffect(() => {
+    void spotifyStatus().then((s) => setSpotifyOk(s.ok));
+  }, []);
 
   const known = useMemo(() => new Set(artists.map((a) => normalize(a.name))), [artists]);
   const check = checkMapping(mapping);
@@ -66,6 +73,7 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
         setProgress(`Analizzo ${done}/${total}${left > 0 ? ` · circa ${left} min (ritmo massimo consentito da iTunes)` : ''}`);
       },
       () => stop.current,
+      spotifyOk && useSpotify ? spotifyClient : null,
     );
     setProgress(null);
     setPlan(result);
@@ -220,6 +228,16 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
             </label>
           </fieldset>
 
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={useSpotify && Boolean(spotifyOk)} disabled={!spotifyOk} onChange={(e) => setUseSpotify(e.target.checked)} />
+            <span>
+              Identifica i brani con <strong>Spotify</strong> (ISRC, anno, popolarità → difficoltà; anteprima certa se la durata coincide)
+              <span className="ml-2 text-sm text-line">
+                {spotifyOk === null ? 'verifico…' : spotifyOk ? '· collegato' : '· non disponibile: si usa solo iTunes'}
+              </span>
+            </span>
+          </label>
+
           {!check.ok && <p className="text-negative">{check.problem}</p>}
           {built && built.errors.length > 0 && (
             <details className="text-sm">
@@ -302,9 +320,21 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
                               {ACTION_LABEL[a.kind]}
                             </span>
                             {a.kind === 'insert' && (
-                              <span className={`ml-2 text-xs ${a.track.match === 'exact' ? 'text-brand-light' : 'text-amber-400'}`}>
-                                {a.track.match === 'exact' ? 'abbinamento certo' : `da verificare: «${a.track.artist} – ${a.track.title}»`}
-                              </span>
+                              <>
+                                <span className={`ml-2 text-xs ${a.track.match === 'exact' ? 'text-brand-light' : 'text-amber-400'}`}>
+                                  {a.track.match === 'exact' ? 'abbinamento certo' : `da verificare: «${a.track.artist} – ${a.track.title}»`}
+                                </span>
+                                <span className="block text-xs text-line">
+                                  {[
+                                    a.track.spotifyId ? 'Spotify ✓' : 'solo iTunes',
+                                    a.track.year,
+                                    a.track.difficulty,
+                                    a.track.popularity !== undefined ? `popolarità ${a.track.popularity}` : null,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                                </span>
+                              </>
                             )}
                             {a.kind === 'not-found' && <span className="ml-2 text-xs text-line">{a.reason}</span>}
                           </td>
