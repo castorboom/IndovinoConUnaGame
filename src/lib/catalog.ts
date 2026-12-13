@@ -139,6 +139,45 @@ function findArtist(catalog: PublishedCatalog, name: string) {
   return catalog.artists.find((a) => normalize(a.name) === wanted || a.id === name);
 }
 
+export interface GameTheme {
+  name: string;
+  count: number;
+  /** Primo e ultimo anno dei brani del tema, se noti. */
+  from: number | null;
+  to: number | null;
+}
+
+/** Temi del Party: uno per ogni lista importata nel backoffice (solo col catalogo pubblicato). */
+export async function gameThemes(signal?: AbortSignal): Promise<GameTheme[]> {
+  const catalog = await loadPublished(signal);
+  const map = new Map<string, GameTheme>();
+  for (const t of catalog?.tracks ?? []) {
+    for (const name of t.themes ?? []) {
+      const theme = map.get(name) ?? { name, count: 0, from: null, to: null };
+      theme.count++;
+      if (t.year) {
+        theme.from = theme.from === null ? t.year : Math.min(theme.from, t.year);
+        theme.to = theme.to === null ? t.year : Math.max(theme.to, t.year);
+      }
+      map.set(name, theme);
+    }
+  }
+  return [...map.values()].filter((t) => t.count >= 4).sort((a, b) => a.name.localeCompare(b.name, 'it'));
+}
+
+/** Brani del catalogo pubblicato raggruppati per artista, filtrati per tema (null = tutti). */
+export async function themePools(theme: string | null, signal?: AbortSignal): Promise<{ pools: Track[][]; all: Track[] } | null> {
+  const catalog = await loadPublished(signal);
+  if (!catalog?.tracks.length) return null;
+  const byArtist = new Map<string, PublishedTrack[]>();
+  for (const t of catalog.tracks) {
+    if (theme && !(t.themes ?? []).includes(theme)) continue;
+    byArtist.set(t.artistId, [...(byArtist.get(t.artistId) ?? []), t]);
+  }
+  const pools = [...byArtist.values()].map((list) => list.sort((a, b) => a.rank - b.rank));
+  return pools.length ? { pools, all: catalog.tracks } : null;
+}
+
 /** Artisti in gioco: quelli del catalogo pubblicato, o l'elenco di riserva. */
 export async function gameArtists(signal?: AbortSignal): Promise<string[]> {
   const catalog = await loadPublished(signal);

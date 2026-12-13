@@ -114,8 +114,8 @@ async function readDoc(id: string, signal?: AbortSignal): Promise<unknown> {
 let memory: PublishedCatalog | null = null;
 let pending: Promise<PublishedCatalog | null> | null = null;
 
-async function refresh(cached: CacheEntry | null, signal?: AbortSignal): Promise<PublishedCatalog | null> {
-  const meta = await readDoc(META_DOC, signal);
+async function refresh(cached: CacheEntry | null): Promise<PublishedCatalog | null> {
+  const meta = await readDoc(META_DOC);
   if (!isPublishedMeta(meta)) return cached?.catalog ?? null;
   if (cached && cached.catalog.version === meta.version) {
     writeJSON(CACHE_KEY, { checkedAt: Date.now(), catalog: cached.catalog } satisfies CacheEntry);
@@ -123,7 +123,7 @@ async function refresh(cached: CacheEntry | null, signal?: AbortSignal): Promise
   }
   const tracks: PublishedTrack[] = [];
   for (let i = 0; i < meta.chunks; i++) {
-    const chunk = await readDoc(chunkDoc(meta.version, i), signal);
+    const chunk = await readDoc(chunkDoc(meta.version, i));
     if (!Array.isArray(chunk)) return cached?.catalog ?? null;
     tracks.push(...chunk.filter(isPublishedTrack));
   }
@@ -132,12 +132,17 @@ async function refresh(cached: CacheEntry | null, signal?: AbortSignal): Promise
   return tracks.length ? catalog : (cached?.catalog ?? null);
 }
 
-/** Il catalogo pubblicato, o null se non c'è (si usa allora iTunes). Non lancia mai. */
+/**
+ * Il catalogo pubblicato, o null se non c'è (si usa allora iTunes). Non lancia mai.
+ * La richiesta di rete è condivisa fra tutti i chiamanti, quindi non usa il loro
+ * AbortSignal: se il primo componente si smonta, gli altri la ricevono comunque.
+ */
 export async function loadPublished(signal?: AbortSignal): Promise<PublishedCatalog | null> {
+  void signal;
   if (memory) return memory;
   const cached = readJSON(CACHE_KEY, isCacheEntry);
   if (cached && Date.now() - cached.checkedAt < CHECK_EVERY) return (memory = cached.catalog);
-  pending ??= refresh(cached, signal)
+  pending ??= refresh(cached)
     .catch(() => cached?.catalog ?? null)
     .finally(() => {
       pending = null;

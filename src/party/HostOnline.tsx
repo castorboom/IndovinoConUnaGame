@@ -39,6 +39,8 @@ export interface OnlineSave {
   scores: Record<string, Score>;
   /** true se anche l'host gioca da questo dispositivo. */
   plays: boolean;
+  /** Tema scelto (lista del backoffice); assente = tutte le canzoni. */
+  theme?: string | null;
 }
 
 export const ONLINE_KEY = 'icu:host:v1';
@@ -51,6 +53,7 @@ export function isOnlineSave(v: unknown): v is OnlineSave {
     typeof v.index === 'number' &&
     typeof v.phase === 'string' &&
     typeof v.plays === 'boolean' &&
+    (v.theme === undefined || v.theme === null || typeof v.theme === 'string') &&
     Array.isArray(v.rounds) &&
     v.rounds.every(isRound) &&
     isRecord(v.scores) &&
@@ -93,6 +96,7 @@ export default function HostOnline({ uid, initial, onExit }: { uid: string; init
 
   const playlist = usePlaylist(save.phase === 'lobby' && save.rounds.length === 0, save.total, (list) =>
     setSave((s) => (s.phase === 'lobby' ? { ...s, rounds: list, total: list.length } : s)),
+    save.theme ?? null,
   );
 
   const beginRound = (base: OnlineSave, index: number) => {

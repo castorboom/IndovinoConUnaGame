@@ -9,6 +9,8 @@ export interface Track {
   url: string;
   /** Durata del brano intero (solo dai risultati iTunes, per gli abbinamenti). */
   durationMs?: number;
+  /** Anno di uscita, quando il catalogo pubblicato lo conosce. */
+  year?: number;
 }
 
 export function isTrack(value: unknown): value is Track {

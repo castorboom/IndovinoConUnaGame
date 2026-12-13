@@ -107,3 +107,25 @@ describe('modalità in presenza e Schermo', () => {
     expect(parseSnapshot({ ...base, players: [{ id: 'p', name: 'x'.repeat(40) }, null] })?.players).toEqual([]);
   });
 });
+
+describe('alternative dello stesso periodo', () => {
+  const song = (id: number, artist: string, year: number) => ({
+    id,
+    title: `Brano ${id}`,
+    artist,
+    year,
+    previewUrl: 'https://a.mzstatic.com/x.m4a',
+    artwork: '',
+    url: '',
+  });
+
+  it('con l’anno noto preferisce alternative di ±5 anni, anche dal catalogo esteso', () => {
+    const theme = [[song(1, 'A', 1985)]];
+    const extra = [song(2, 'B', 1984), song(3, 'C', 1987), song(4, 'D', 1989), song(5, 'E', 2015), song(6, 'F', 2020)];
+    for (let i = 0; i < 20; i++) {
+      const [round] = buildRounds(theme, 1, Math.random, extra);
+      expect(round?.track.id).toBe(1);
+      expect(round?.options.some((o) => o.includes('Brano 5') || o.includes('Brano 6'))).toBe(false);
+    }
+  });
+});

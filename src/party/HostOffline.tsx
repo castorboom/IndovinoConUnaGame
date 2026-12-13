@@ -45,6 +45,8 @@ export interface OfflineSave {
   winner: string | null;
   /** Codice della stanza, solo se è stato collegato uno Schermo remoto. */
   code: string | null;
+  /** Tema scelto (lista del backoffice); assente = tutte le canzoni. */
+  theme?: string | null;
 }
 
 export const OFFLINE_KEY = 'icu:presenter:v1';
@@ -66,7 +68,8 @@ export function isOfflineSave(v: unknown): v is OfflineSave {
     Array.isArray(v.players) &&
     v.players.every(isOfflinePlayer) &&
     (v.winner === null || typeof v.winner === 'string') &&
-    (v.code === null || typeof v.code === 'string')
+    (v.code === null || typeof v.code === 'string') &&
+    (v.theme === undefined || v.theme === null || typeof v.theme === 'string')
   );
 }
 
@@ -146,6 +149,7 @@ export default function HostOffline({ initial, onExit }: { initial: OfflineSave;
 
   const playlist = usePlaylist(save.phase === 'lobby' && save.rounds.length === 0, save.total, (list) =>
     setSave((s) => (s.phase === 'lobby' ? { ...s, rounds: list, total: list.length } : s)),
+    save.theme ?? null,
   );
 
   const round = save.rounds[save.index];

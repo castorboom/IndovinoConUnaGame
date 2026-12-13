@@ -1,6 +1,6 @@
 import { CatalogError, httpsUrl, isTrack, sameSong, trackLabel, type Track } from '../lib/catalog';
 import { shuffle, type Rng } from '../lib/rng';
-import { isRecord } from '../lib/text';
+import { isRecord, primaryArtist } from '../lib/text';
 
 export const ROUND_MS = 30_000;
 export const MAX_POINTS = 1000;
@@ -118,11 +118,14 @@ export function ranking(players: Record<string, Player>, scores: Record<string, 
 
 /**
  * Costruisce i round: una canzone da indovinare e tre alternative plausibili
- * (una dello stesso artista quando possibile, le altre di artisti diversi).
+ * (una dello stesso artista quando possibile, le altre di artisti diversi e,
+ * se l'anno è noto, dello stesso periodo). `extra` allarga la scelta delle
+ * alternative oltre ai brani in gioco (es. tutto il catalogo per un tema piccolo).
  */
-export function buildRounds(pools: readonly Track[][], total: number, rnd: Rng = Math.random): Round[] {
+export function buildRounds(pools: readonly Track[][], total: number, rnd: Rng = Math.random, extra: readonly Track[] = []): Round[] {
   const usable = pools.filter((p) => p.length > 0);
-  const all = usable.flat();
+  const playable = usable.flat();
+  const all = [...playable, ...extra.filter((t) => !playable.includes(t))];
   if (all.length < 4) throw new CatalogError('empty');
   const used: Track[] = [];
   const fresh = (list: readonly Track[]) => list.filter((t) => !used.some((u) => sameSong(u, t)));
@@ -131,7 +134,7 @@ export function buildRounds(pools: readonly Track[][], total: number, rnd: Rng =
   for (let i = 0; i < total; i++) {
     const pool = usable[i % usable.length] ?? [];
     let candidates = fresh(pool.slice(0, 25));
-    if (!candidates.length) candidates = fresh(all);
+    if (!candidates.length) candidates = fresh(playable);
     const track = candidates[Math.floor(rnd() * candidates.length)];
     if (!track) break;
     used.push(track);
@@ -144,8 +147,12 @@ export function buildRounds(pools: readonly Track[][], total: number, rnd: Rng =
         decoys.push(t);
       }
     };
+    // Una sola alternativa dello stesso artista: le altre sono di artisti diversi.
+    const others = all.filter((t) => !pool.includes(t) && primaryArtist(t.artist) !== primaryArtist(track.artist));
+    const near = (t: Track) => track.year !== undefined && t.year !== undefined && Math.abs(t.year - track.year) <= 5;
     add(pool, 1);
-    add(all.filter((t) => !pool.includes(t)), 3);
+    add(others.filter(near), 3);
+    add(others, 3);
     add(all, 3);
     if (decoys.length < 3) break;
 

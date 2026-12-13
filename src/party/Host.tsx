@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { PhoneIcon, UsersIcon } from '../components/icons';
+import { gameThemes, type GameTheme } from '../lib/catalog';
 import { readJSON, remove } from '../lib/storage';
 import { firebaseConfigured } from './firebase';
 import HostOffline, { isOfflineSave, OFFLINE_KEY, PlayerEditor, type OfflinePlayer, type OfflineSave } from './HostOffline';
@@ -17,16 +18,32 @@ function Setup({ uid, onStart }: { uid: string | null; onStart: (session: Sessio
   const [players, setPlayers] = useState<OfflinePlayer[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [themes, setThemes] = useState<GameTheme[]>([]);
+  const [theme, setTheme] = useState<string | null>(null);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    gameThemes(ctrl.signal).then(setThemes, () => setThemes([]));
+    return () => ctrl.abort();
+  }, []);
+
+  const chosen = themes.find((t) => t.name === theme) ?? null;
+  const allowed: number[] = ROUND_CHOICES.filter((n) => !chosen || n <= chosen.count);
+  const effectiveRounds = allowed.includes(rounds) ? rounds : (allowed[allowed.length - 1] ?? ROUND_CHOICES[0]);
+  const pickTheme = (name: string | null) => setTheme(name);
 
   const createOnline = async () => {
     if (!uid) return;
     setBusy(true);
     setError(null);
     try {
-      const code = await createRoom(uid, rounds);
+      const code = await createRoom(uid, effectiveRounds);
       const nick = cleanName(name);
       if (nick) await joinRoom(code, uid, nick, AVATARS[Math.floor(Math.random() * AVATARS.length)] ?? '🎤');
-      onStart({ mode: 'online', save: { code, total: rounds, rounds: [], index: 0, phase: 'lobby', scores: {}, plays: Boolean(nick) } });
+      onStart({
+        mode: 'online',
+        save: { code, total: effectiveRounds, rounds: [], index: 0, phase: 'lobby', scores: {}, plays: Boolean(nick), theme },
+      });
     } catch {
       setError('Non riesco a creare la stanza. Riprova tra poco.');
     } finally {
@@ -42,11 +59,40 @@ function Setup({ uid, onStart }: { uid: string | null; onStart: (session: Sessio
           <button
             key={n}
             type="button"
-            aria-pressed={n === rounds}
+            aria-pressed={n === effectiveRounds}
+            disabled={!allowed.includes(n)}
             onClick={() => setRounds(n)}
-            className={`h-16 w-16 cursor-pointer rounded-2xl text-2xl font-black ${n === rounds ? 'bg-brand ring-2 ring-white' : 'bg-surface'}`}
+            className={`h-16 w-16 cursor-pointer rounded-2xl text-2xl font-black disabled:cursor-not-allowed disabled:opacity-35 ${n === effectiveRounds ? 'bg-brand ring-2 ring-white' : 'bg-surface'}`}
           >
             {n}
+          </button>
+        ))}
+      </div>
+      {chosen && chosen.count < (ROUND_CHOICES[ROUND_CHOICES.length - 1] ?? 15) && (
+        <p className="mt-3 text-center text-sm text-amber-400">
+          Il tema «{chosen.name}» ha {chosen.count} brani: al massimo {allowed[allowed.length - 1]} canzoni per partita.
+        </p>
+      )}
+    </fieldset>
+  );
+
+  const years = (t: GameTheme) => (t.from && t.to ? (t.from === t.to ? ` · ${t.from}` : ` · ${t.from}–${t.to}`) : '');
+  const themeCard = (selected: boolean) =>
+    `min-h-23 cursor-pointer rounded-2xl p-3.5 text-left transition ${selected ? 'bg-brand ring-2 ring-white' : 'bg-surface ring-1 ring-mg hover:brightness-125'}`;
+  const themePicker = themes.length > 0 && (
+    <fieldset>
+      <legend className="mb-3 w-full text-center text-sm font-semibold tracking-widest text-line uppercase">Che musica?</legend>
+      <div className="grid grid-cols-2 gap-3">
+        <button type="button" aria-pressed={theme === null} onClick={() => pickTheme(null)} className={themeCard(theme === null)}>
+          <span className="block text-lg leading-tight font-bold">Tutte le canzoni</span>
+          <span className="mt-1 block text-sm opacity-85">L'intero catalogo</span>
+        </button>
+        {themes.map((t) => (
+          <button key={t.name} type="button" aria-pressed={theme === t.name} onClick={() => pickTheme(t.name)} className={themeCard(theme === t.name)}>
+            <span className="block text-lg leading-tight font-bold">{t.name}</span>
+            <span className="mt-1 block text-sm opacity-85">
+              {t.count} brani{years(t)}
+            </span>
           </button>
         ))}
       </div>
@@ -103,6 +149,7 @@ function Setup({ uid, onStart }: { uid: string | null; onStart: (session: Sessio
     <Screen>
       <h1 className="text-center text-3xl font-extrabold">{mode === 'online' ? 'Partita online' : 'Partita in presenza'}</h1>
       <div className="mt-8 flex flex-col gap-7">
+        {themePicker}
         {roundsPicker}
         {mode === 'online' ? (
           <label className="flex flex-col gap-2">
@@ -134,7 +181,10 @@ function Setup({ uid, onStart }: { uid: string | null; onStart: (session: Sessio
             className="btn btn-brand py-4! text-lg!"
             disabled={!players.length}
             onClick={() =>
-              onStart({ mode: 'offline', save: { total: rounds, rounds: [], index: 0, phase: 'lobby', step: 0, players, winner: null, code: null } })
+              onStart({
+                mode: 'offline',
+                save: { total: effectiveRounds, rounds: [], index: 0, phase: 'lobby', step: 0, players, winner: null, code: null, theme },
+              })
             }
           >
             Avanti
