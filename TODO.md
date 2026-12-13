@@ -2,10 +2,10 @@
 
 ## Bloccanti (prima di andare online)
 
-- [ ] **Pubblicare il lavoro su GitHub.** Il push dal container è rifiutato (account con sola lettura): applicare
+- [x] **Pubblicare il lavoro su GitHub.** Il push dal container è rifiutato (account con sola lettura): applicare
       `indovinoconuna-v3.bundle` da un clone locale e fare push del branch `claude/nice-archimedes-ahher5`.
 - [ ] **Revocare le credenziali Spotify** (client id/secret): erano nel bundle della v2 e restano nella cronologia git.
-- [ ] **Allineare il progetto Firebase**: `.firebaserc` punta a `heardleita`, `.env` a `headrdleitalialoris`.
+- [x] **Allineare il progetto Firebase**: `.firebaserc` punta a `heardleita`, `.env` a `headrdleitalialoris`.
 - [ ] **Abilitare l'accesso anonimo** in Firebase Authentication.
 - [ ] **Pubblicare le regole del database**: `npm run deploy:rules`.
 - [ ] **Provare il catalogo reale** (`npm run dev`): l'iTunes Search API non è mai stata chiamata davvero durante lo

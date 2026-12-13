@@ -44,7 +44,7 @@ stessa finestra/browser); non funzionano il Party online e lo Schermo collegato 
 | Voce | Stato |
 |---|---|
 | Progetto usato dall'app (`.env`) | `headrdleitalialoris` |
-| Progetto predefinito della CLI (`.firebaserc`) | `heardleita` — **diverso: da allineare prima di pubblicare** |
+| Progetto predefinito della CLI (`.firebaserc`) | `headrdleitalialoris` (allineato) |
 | Regole del database | `database.rules.json` (non ancora pubblicate) |
 | Accesso anonimo | da abilitare nella console |
 | App Check | non attivo |
