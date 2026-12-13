@@ -23,6 +23,8 @@
 ## Sicurezza e produzione
 
 - [ ] Limitare la chiave API web di Firebase ai domini del sito.
+- [ ] Statistiche: chiunque può ancora gonfiare di +1 i contatori dei brani in catalogo. Con App Check (o accesso
+      anonimo + limite per utente) si chiude anche questo.
 - [ ] Attivare **Firebase App Check** (oggi chiunque può creare stanze con l'accesso anonimo).
 - [ ] Controllare che la Content-Security-Policy non blocchi tag caricati dal contenitore GTM (es. pubblicità).
 - [ ] Decidere l'hosting (Firebase Hosting o GitHub Pages): su Pages gli header di `firebase.json` non si applicano.

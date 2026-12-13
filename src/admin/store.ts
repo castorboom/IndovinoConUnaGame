@@ -20,7 +20,7 @@ import {
   type PublishedTrack,
 } from '../lib/published';
 import { isRecord } from '../lib/text';
-import { get, ref } from 'firebase/database';
+import { get, ref, set } from 'firebase/database';
 import type { TrackStats } from '../lib/stats';
 import { db as rtdb, firebaseApp } from '../party/firebase';
 
@@ -195,6 +195,9 @@ export async function publish(artists: AdminArtist[]): Promise<PublishResult> {
   const themes = [...themeCounts].map(([name, count]) => ({ name, count })).sort((x, y) => x.name.localeCompare(y.name, 'it'));
   const meta: PublishedMeta = { version, chunks: chunks.length, tracks: tracks.length, artists: published, themes };
   await setDoc(doc(fs, PUBLISHED_COLLECTION, META_DOC), { data: JSON.stringify(meta) });
+
+  // Solo i brani del catalogo possono ricevere statistiche (regole del Realtime Database).
+  if (rtdb) await set(ref(rtdb, 'catalogIds'), Object.fromEntries(tracks.map((t) => [String(t.id), true])));
 
   if (previousMeta) {
     const batch = writeBatch(fs);

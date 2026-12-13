@@ -4,7 +4,7 @@ import { CastIcon, CloseIcon, ExpandIcon } from '../components/icons';
 import { readJSON, writeJSON } from '../lib/storage';
 import type { ScreenSnapshot } from './logic';
 import { toggleFullscreen } from './Screen';
-import type { ScreenPublisher } from './screenLink';
+import { isBrave, type ScreenPublisher } from './screenLink';
 import { ScreenHeader } from './ScreenView';
 import { Notice } from './ui';
 
@@ -77,6 +77,13 @@ function Projector({ link, code, onNeedCode, screenAudio, setScreenAudio, airpla
                 Trasmetti lo Schermo
               </button>
             )
+          ) : isBrave ? (
+            <p className="text-sm text-line">
+              Su <b className="text-fg">Brave</b> la trasmissione diretta al Chromecast è instabile e può chiudere il browser,
+              quindi qui è disattivata. Usa <b className="text-fg">Chrome</b> come Regia, oppure apri lo Schermo in una nuova
+              finestra (qui sotto) e trasmetti quella scheda dal menu di Brave, se hai attivato «Media Router» nelle
+              impostazioni.
+            </p>
           ) : (
             <p className="text-sm text-line">
               Questo browser non può trasmettere direttamente: usa Chrome, oppure apri lo Schermo in una finestra e

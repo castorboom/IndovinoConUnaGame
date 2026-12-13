@@ -2,8 +2,9 @@
  * Statistiche di gioco anonime e aggregate: solo contatori per brano, nessun
  * dato sul giocatore. Si scrivono con la REST API del Realtime Database
  * (incremento atomico lato server), così il gioco classico non carica l'SDK
- * Firebase. Le regole accettano solo "+1" su questi campi; legge solo
- * l'amministratore, dal backoffice.
+ * Firebase. Le regole accettano solo "+1" su questi campi e solo per i brani
+ * del catalogo pubblicato (catalogIds, scritto dal backoffice a ogni
+ * pubblicazione); legge solo l'amministratore, dal backoffice.
  *
  *   cp  partite classiche giocate      cw  partite classiche vinte
  *   c0…c5  vittorie al 1°…6° tentativo

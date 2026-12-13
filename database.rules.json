@@ -2,13 +2,17 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "catalogIds": {
+      ".write": "auth != null && auth.token.email === 'castorboom@gmail.com' && auth.token.email_verified === true",
+      "$id": { ".validate": "$id.matches(/^[0-9]{1,15}$/) && newData.isBoolean()" }
+    },
     "stats": {
       ".read": "auth != null && auth.token.email === 'castorboom@gmail.com' && auth.token.email_verified === true",
       "tracks": {
         "$id": {
           ".validate": "$id.matches(/^[0-9]{1,15}$/)",
           "$field": {
-            ".write": "newData.exists() && $field.matches(/^(cp|cw|c[0-5]|pp|pg)$/)",
+            ".write": "newData.exists() && $field.matches(/^(cp|cw|c[0-5]|pp|pg)$/) && root.child('catalogIds').child($id).exists()",
             ".validate": "newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1"
           }
         }

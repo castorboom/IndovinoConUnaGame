@@ -32,7 +32,13 @@ interface PresentationReceiver {
   }>;
 }
 
-const PresentationRequest = (globalThis as { PresentationRequest?: PresentationRequestCtor }).PresentationRequest;
+/**
+ * Brave espone la Presentation API, ma la sua trasmissione su Chromecast passa dal
+ * «Media Router» (spento di default) e può far chiudere il browser: lì non la usiamo
+ * e proponiamo le alternative (Chrome, finestra + «Trasmetti», Schermo col codice).
+ */
+export const isBrave = typeof navigator !== 'undefined' && 'brave' in navigator;
+const PresentationRequest = isBrave ? undefined : (globalThis as { PresentationRequest?: PresentationRequestCtor }).PresentationRequest;
 const receiver = (globalThis.navigator as (Navigator & { presentation?: { receiver?: PresentationReceiver | null } }) | undefined)?.presentation?.receiver;
 
 export const screenPath = (code: string | null) => `/party/screen${code ? `/${code}` : ''}`;
