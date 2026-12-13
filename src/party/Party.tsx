@@ -1,0 +1,61 @@
+import { lazy, Suspense } from 'react';
+import { PhoneIcon, TvIcon } from '../components/icons';
+import { Link } from '../lib/router';
+import { cleanCode } from './logic';
+import { Notice, Screen } from './ui';
+
+// Importati in modo dinamico: se Firebase non è configurato non viene nemmeno inizializzato.
+const Host = lazy(() => import('./Host'));
+const Player = lazy(() => import('./Player'));
+
+const configured = Boolean(import.meta.env.VITE_FIREBASE_API_KEY && import.meta.env.VITE_FIREBASE_DATABASE_URL);
+
+function Landing() {
+  return (
+    <Screen back="/">
+      <img src="/IndovinoConUna_White.svg" alt="L'Indovino con Una!" width="260" height="56" className="mx-auto h-auto w-64" />
+      <h1 className="mt-4 text-center text-3xl font-extrabold">Modalità Party</h1>
+      <p className="mt-2 text-center text-line">
+        Uno schermo condiviso fa ascoltare la canzone, tutti rispondono dal proprio dispositivo. Vince chi la riconosce
+        per primo!
+      </p>
+      <div className="mt-8 grid gap-4">
+        <Link href="/party/host" className="flex items-center gap-4 rounded-2xl bg-brand p-5 transition hover:brightness-110">
+          <TvIcon width="44" height="44" className="flex-none" />
+          <span>
+            <span className="block text-xl font-bold">Ospita una partita</span>
+            <span className="block text-sm opacity-90">Apri qui su TV, iPad o computer: sarà lo schermo di tutti.</span>
+          </span>
+        </Link>
+        <Link href="/party/play" className="flex items-center gap-4 rounded-2xl bg-surface p-5 ring-1 ring-mg transition hover:brightness-125">
+          <PhoneIcon width="44" height="44" className="flex-none" />
+          <span>
+            <span className="block text-xl font-bold">Partecipa</span>
+            <span className="block text-sm text-line">Inserisci il codice che vedi sullo schermo o inquadra il QR.</span>
+          </span>
+        </Link>
+      </div>
+      <p className="mt-8 text-center text-sm text-line">
+        Suggerimento: aggiungi l'app alla schermata Home (su iPad: Condividi → «Aggiungi alla schermata Home») per
+        giocare a tutto schermo.
+      </p>
+    </Screen>
+  );
+}
+
+export default function Party({ path }: { path: string }) {
+  const [, , section = '', param = ''] = path.split('/');
+  if (!section) return <Landing />;
+  if (!configured) {
+    return (
+      <Screen>
+        <Notice>La modalità Party non è configurata: mancano le variabili VITE_FIREBASE_*.</Notice>
+      </Screen>
+    );
+  }
+  return (
+    <Suspense fallback={<p className="m-6 text-center">Caricamento…</p>}>
+      {section === 'host' ? <Host /> : section === 'play' ? <Player initialCode={cleanCode(param)} /> : <Landing />}
+    </Suspense>
+  );
+}

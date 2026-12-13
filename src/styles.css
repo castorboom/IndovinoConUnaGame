@@ -1,0 +1,89 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-bg: #121212;
+  --color-surface: #1e1e21;
+  --color-fg: #ffffff;
+  --color-mg: #4a4a4f;
+  --color-line: #a3a3a8;
+  --color-positive: #1d7e05;
+  --color-negative: #dc2626;
+  --color-brand: #008d7e;
+  --color-brand-light: #35cdbd;
+  --animate-pop: pop 0.35s ease-out;
+  --animate-eq: eq 1.1s ease-in-out infinite alternate;
+
+  @keyframes pop {
+    from {
+      transform: scale(0.85);
+      opacity: 0;
+    }
+    to {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+  @keyframes eq {
+    from {
+      transform: scaleY(0.25);
+    }
+    to {
+      transform: scaleY(1);
+    }
+  }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+/* Il fuoco deve essere ben visibile: sulle TV si naviga col telecomando. */
+:focus-visible {
+  outline: 3px solid var(--color-brand-light);
+  outline-offset: 3px;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded px-4 py-2.5 text-sm font-semibold tracking-widest uppercase transition disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-brand {
+    @apply bg-brand text-white hover:brightness-110;
+  }
+  .btn-muted {
+    @apply bg-mg text-white hover:brightness-125;
+  }
+  .btn-positive {
+    @apply bg-positive text-white hover:brightness-110;
+  }
+  .icon-btn {
+    @apply inline-flex cursor-pointer items-center justify-center rounded p-2 text-brand-light hover:text-white;
+  }
+  .eq-bar {
+    @apply w-1.5 origin-bottom rounded-full bg-current;
+    animation: var(--animate-eq);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

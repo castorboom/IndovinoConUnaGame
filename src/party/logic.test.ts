@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import type { Track } from '../lib/catalog';
+import { seeded } from '../lib/rng';
+import { buildRounds, cleanCode, cleanName, makeCode, parseState, points, ranking, safeArtwork, scoreRound } from './logic';
+
+const track = (id: number, artist: string, title: string): Track => ({
+  id,
+  artist,
+  title,
+  previewUrl: `https://audio-ssl.itunes.apple.com/${id}.m4a`,
+  artwork: '',
+  url: '',
+});
+const pool = (artist: string, base: number) => Array.from({ length: 6 }, (_, i) => track(base + i, artist, `${artist} canzone ${i}`));
+
+describe('codici e nomi', () => {
+  it('genera codici compatibili con le regole del database', () => {
+    for (let i = 0; i < 200; i++) expect(makeCode()).toMatch(/^[A-HJ-NP-Z2-9]{4}$/);
+  });
+  it('ripulisce il codice digitato', () => {
+    expect(cleanCode(' ab-0c1d2e ')).toBe('ABCD');
+  });
+  it('ripulisce i nomi', () => {
+    expect(cleanName('  Lo​ris \n  il   Grande Indovino ')).toBe('Lo ris il Grande');
+    expect(cleanName('‮')).toBe('');
+  });
+});
+
+describe('punteggi', () => {
+  it('premia la velocità', () => {
+    expect(points(0, 1)).toBe(1000);
+    expect(points(15_000, 1)).toBe(550);
+    expect(points(30_000, 1)).toBe(100);
+    expect(points(99_000, 1)).toBe(100);
+    expect(points(-500, 1)).toBe(1000);
+    expect(points(0, 3)).toBe(1100);
+    expect(points(0, 99)).toBe(1200);
+  });
+  it('calcola il round e azzera la serie di chi sbaglia', () => {
+    const prev = { a: { score: 500, delta: 500, correct: true, streak: 1 }, b: { score: 900, delta: 900, correct: true, streak: 2 } };
+    const next = scoreRound(prev, ['a', 'b', 'c'], { a: { choice: 2, at: 1000 }, b: { choice: 1, at: 1000 } }, 2, 1000);
+    expect(next.a).toEqual({ score: 1550, delta: 1050, correct: true, streak: 2 });
+    expect(next.b).toEqual({ score: 900, delta: 0, correct: false, streak: 0 });
+    expect(next.c).toEqual({ score: 0, delta: 0, correct: false, streak: 0 });
+  });
+  it('ordina la classifica gestendo i pari merito', () => {
+    const players = {
+      a: { name: 'A', avatar: '🎤', joinedAt: 1 },
+      b: { name: 'B', avatar: '🎤', joinedAt: 2 },
+      c: { name: 'C', avatar: '🎤', joinedAt: 3 },
+    };
+    const s = (score: number) => ({ score, delta: 0, correct: false, streak: 0 });
+    const rows = ranking(players, { a: s(100), b: s(300), c: s(300) });
+    expect(rows.map((r) => [r.uid, r.position])).toEqual([['b', 1], ['c', 1], ['a', 3]]);
+  });
+});
+
+describe('buildRounds', () => {
+  const pools = [pool('Elisa', 0), pool('Nek', 100), pool('Giorgia', 200), pool('Arisa', 300)];
+  it('crea round con quattro opzioni distinte e senza ripetere brani', () => {
+    const rounds = buildRounds(pools, 10, seeded('test'));
+    expect(rounds).toHaveLength(10);
+    expect(new Set(rounds.map((r) => r.track.id)).size).toBe(10);
+    for (const r of rounds) {
+      expect(new Set(r.options).size).toBe(4);
+      expect(r.options[r.correct]).toBe(`${r.track.artist} – ${r.track.title}`);
+    }
+  });
+  it('fallisce se non ci sono abbastanza brani', () => {
+    expect(() => buildRounds([[track(1, 'A', 'x')]], 5)).toThrow();
+  });
+});
+
+describe('validazione dei dati remoti', () => {
+  it('accetta solo copertine https su mzstatic', () => {
+    expect(safeArtwork('https://is1-ssl.mzstatic.com/a.jpg')).toBe('https://is1-ssl.mzstatic.com/a.jpg');
+    expect(safeArtwork('https://evil.example/mzstatic.com/a.jpg')).toBeUndefined();
+    expect(safeArtwork('javascript:alert(1)')).toBeUndefined();
+  });
+  it('scarta stati malformati', () => {
+    expect(parseState({ phase: 'boh', round: 0, total: 1 })).toBeNull();
+    expect(parseState(null)).toBeNull();
+    const ok = parseState({ phase: 'question', round: 0, total: 5, roundId: 'r0', options: ['a', 'b', 'c', 'd'], startedAt: 1 });
+    expect(ok?.options).toEqual(['a', 'b', 'c', 'd']);
+    expect(parseState({ phase: 'question', round: 0, total: 5, options: ['a', 1] })?.options).toBeUndefined();
+  });
+});
