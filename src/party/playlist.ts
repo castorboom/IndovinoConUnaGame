@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ARTISTS } from '../lib/artists';
-import { CatalogError, tracksByArtist, type Track } from '../lib/catalog';
+import { CatalogError, gameArtists, tracksByArtist, type Track } from '../lib/catalog';
 import { shuffle } from '../lib/rng';
 import { buildRounds, type Round } from './logic';
 
 async function prepareRounds(total: number, signal: AbortSignal, onProgress: (done: number, all: number) => void): Promise<Round[]> {
-  const artists = shuffle(ARTISTS).slice(0, total + 2);
+  const artists = shuffle(await gameArtists(signal)).slice(0, total + 2);
   const pools: Track[][] = [];
   let failure: unknown;
   for (const [i, artist] of artists.entries()) {

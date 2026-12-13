@@ -16,7 +16,7 @@
     "test": "vitest run",
     "test:rules": "firebase emulators:exec --only database --project demo-indovino \"vitest run --config vitest.rules.config.ts\"",
     "test:e2e": "firebase emulators:exec --only auth,database --project demo-indovino \"playwright test --trace off\"",
-    "deploy:rules": "firebase deploy --only database",
+    "deploy:rules": "firebase deploy --only database,firestore:rules",
     "deploy:pages": "npm run build && gh-pages -d dist"
   },
   "dependencies": {

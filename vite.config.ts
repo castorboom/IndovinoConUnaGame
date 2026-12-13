@@ -9,7 +9,7 @@ import { VitePWA } from 'vite-plugin-pwa';
  * Content-Security-Policy applicata come <meta> nella build: funziona sia su
  * Firebase Hosting sia su GitHub Pages (che non permette header custom).
  */
-function csp(emulator: boolean): Plugin {
+function csp(emulator: boolean, authDomain: string | undefined): Plugin {
   const firebase = [
     'https://*.firebaseio.com',
     'wss://*.firebaseio.com',
@@ -17,7 +17,11 @@ function csp(emulator: boolean): Plugin {
     'wss://*.firebasedatabase.app',
     'https://identitytoolkit.googleapis.com',
     'https://securetoken.googleapis.com',
+    // Catalogo pubblicato e backoffice.
+    'https://firestore.googleapis.com',
   ];
+  // Login Google del backoffice: lo script di Google e l'iframe del dominio di autenticazione.
+  const authFrame = authDomain ? `https://${authDomain}` : '';
   const local = emulator ? ['http://127.0.0.1:9000', 'ws://127.0.0.1:9000', 'http://127.0.0.1:9099'] : [];
   const analytics = [
     'https://*.google-analytics.com',
@@ -28,7 +32,7 @@ function csp(emulator: boolean): Plugin {
   ];
   const policy = [
     "default-src 'self'",
-    "script-src 'self' https://www.googletagmanager.com https://cdn-cookieyes.com",
+    `script-src 'self' https://www.googletagmanager.com https://cdn-cookieyes.com https://apis.google.com`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https://*.mzstatic.com https://*.google-analytics.com https://*.googletagmanager.com https://cdn-cookieyes.com",
     'media-src https://*.itunes.apple.com https://*.mzstatic.com',
@@ -36,7 +40,7 @@ function csp(emulator: boolean): Plugin {
     "font-src 'self'",
     "worker-src 'self'",
     "manifest-src 'self'",
-    "frame-src 'none'",
+    authFrame ? `frame-src ${authFrame}` : "frame-src 'none'",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -70,7 +74,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       tailwindcss(),
-      csp(emulator),
+      csp(emulator, env.VITE_FIREBASE_AUTH_DOMAIN),
       VitePWA({
         registerType: 'autoUpdate',
         injectRegister: false,
@@ -100,7 +104,11 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           navigateFallback: '/index.html',
+          // /admin va sempre in rete: serve il suo header COOP per il login Google.
+          navigateFallbackDenylist: [/^\/admin/],
           globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+          // Il backoffice non va precaricato sui dispositivi dei giocatori.
+          globIgnores: ['**/Admin-*.js'],
           cleanupOutdatedCaches: true,
           runtimeCaching: [
             {

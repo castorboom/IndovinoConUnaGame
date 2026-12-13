@@ -1,0 +1,22 @@
+import { isRecord } from './text';
+
+export interface Track {
+  id: number;
+  title: string;
+  artist: string;
+  previewUrl: string;
+  artwork: string;
+  url: string;
+}
+
+export function isTrack(value: unknown): value is Track {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'number' &&
+    typeof value.title === 'string' &&
+    typeof value.artist === 'string' &&
+    typeof value.previewUrl === 'string' &&
+    typeof value.artwork === 'string' &&
+    typeof value.url === 'string'
+  );
+}

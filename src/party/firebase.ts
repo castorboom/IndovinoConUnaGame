@@ -19,6 +19,7 @@ forceWebSockets();
 
 // Senza configurazione resta disponibile la sola modalità «in presenza».
 const app = firebaseConfigured ? initializeApp(config) : null;
+export const firebaseApp = app;
 export const db = app ? getDatabase(app) : null;
 /** Accesso anonimo: ogni dispositivo ha un'identità che le regole del database possono verificare. */
 export const auth = app ? initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] }) : null;

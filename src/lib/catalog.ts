@@ -1,26 +1,21 @@
 import { ARTISTS } from './artists';
+import { isTrack, type Track } from './catalog-types';
+import { loadPublished, type PublishedCatalog, type PublishedTrack } from './published';
 import { seeded, shuffle } from './rng';
 import { readJSON, writeJSON } from './storage';
 import { baseTitle, isAlternateVersion, isRecord, normalize, primaryArtist } from './text';
 
+export { isTrack, type Track };
+
 /**
- * Catalogo musicale: iTunes Search API.
- * È pubblica e senza chiavi, quindi nel browser non c'è nessun segreto da
- * proteggere, e fornisce anteprime audio da 30 secondi.
+ * Catalogo musicale.
+ * 1. Catalogo curato dal backoffice e pubblicato (vedi published.ts).
+ * 2. Riserva: iTunes Search API, pubblica e senza chiavi, con anteprime da 30 s.
  */
 const API = 'https://itunes.apple.com/search';
 const CACHE_PREFIX = 'icu:catalog:v1:';
 const CACHE_TTL = 7 * 24 * 60 * 60 * 1000;
 const MAX_PER_ARTIST = 40;
-
-export interface Track {
-  id: number;
-  title: string;
-  artist: string;
-  previewUrl: string;
-  artwork: string;
-  url: string;
-}
 
 export class CatalogError extends Error {
   constructor(readonly kind: 'rate' | 'network' | 'empty') {
@@ -59,18 +54,6 @@ export function parseTrack(raw: unknown): Track | null {
     artwork: artwork.replace(/\/\d+x\d+bb\./, '/600x600bb.'),
     url: httpsUrl(raw.trackViewUrl, ['apple.com']) ?? '',
   };
-}
-
-export function isTrack(value: unknown): value is Track {
-  return (
-    isRecord(value) &&
-    typeof value.id === 'number' &&
-    typeof value.title === 'string' &&
-    typeof value.artist === 'string' &&
-    typeof value.previewUrl === 'string' &&
-    typeof value.artwork === 'string' &&
-    typeof value.url === 'string'
-  );
 }
 
 export function trackLabel(track: Pick<Track, 'artist' | 'title'>): string {
@@ -130,20 +113,51 @@ function isCacheEntry(value: unknown): value is CacheEntry {
   return isRecord(value) && typeof value.t === 'number' && Array.isArray(value.tracks) && value.tracks.every(isTrack);
 }
 
+/**
+ * Brani più popolari di un artista su iTunes (versioni originali, senza
+ * doppioni), nell'ordine di iTunes. Usata anche dal backoffice per l'import.
+ */
+export async function fetchArtistTracks(artist: string, limit = MAX_PER_ARTIST, signal?: AbortSignal): Promise<Track[]> {
+  const found = await query({ term: artist.replace(/_/g, ' '), attribute: 'artistTerm', limit: '200' }, signal);
+  return dedupe(found.filter((t) => byArtist(t, artist) && !isAlternateVersion(t.title))).slice(0, limit);
+}
+
+/** Brani di un artista del catalogo pubblicato, dal più popolare. */
+export function publishedByArtist(catalog: Pick<PublishedCatalog, 'tracks'>, artistId: string): PublishedTrack[] {
+  return catalog.tracks.filter((t) => t.artistId === artistId).sort((a, b) => a.rank - b.rank || a.id - b.id);
+}
+
+function findArtist(catalog: PublishedCatalog, name: string) {
+  const wanted = normalize(name);
+  return catalog.artists.find((a) => normalize(a.name) === wanted || a.id === name);
+}
+
+/** Artisti in gioco: quelli del catalogo pubblicato, o l'elenco di riserva. */
+export async function gameArtists(signal?: AbortSignal): Promise<string[]> {
+  const catalog = await loadPublished(signal);
+  return catalog?.artists.length ? catalog.artists.map((a) => a.name) : [...ARTISTS];
+}
+
 /** Brani più popolari di un artista (versioni originali, senza doppioni). */
 export async function tracksByArtist(artist: string, signal?: AbortSignal): Promise<Track[]> {
+  const catalog = await loadPublished(signal);
+  const known = catalog && findArtist(catalog, artist);
+  if (catalog && known) return publishedByArtist(catalog, known.id);
+  return legacyByArtist(artist, signal);
+}
+
+async function legacyByArtist(artist: string, signal?: AbortSignal): Promise<Track[]> {
   const key = CACHE_PREFIX + normalize(artist);
   const cached = readJSON(key, isCacheEntry);
   if (cached && Date.now() - cached.t < CACHE_TTL) return cached.tracks;
-  let found: Track[];
+  let tracks: Track[];
   try {
-    found = await query({ term: artist.replace(/_/g, ' '), attribute: 'artistTerm', limit: '100' }, signal);
+    tracks = await fetchArtistTracks(artist, MAX_PER_ARTIST, signal);
   } catch (err) {
     // Meglio una cache scaduta che nessuna canzone.
     if (cached && err instanceof CatalogError) return cached.tracks;
     throw err;
   }
-  const tracks = dedupe(found.filter((t) => byArtist(t, artist) && !isAlternateVersion(t.title))).slice(0, MAX_PER_ARTIST);
   if (tracks.length) writeJSON(key, { t: Date.now(), tracks } satisfies CacheEntry);
   return tracks;
 }
@@ -151,19 +165,66 @@ export async function tracksByArtist(artist: string, signal?: AbortSignal): Prom
 /**
  * Sceglie una canzone in modo deterministico a partire dal seme: con la data
  * come seme tutti i giocatori ricevono la stessa "canzone del giorno", senza
- * bisogno di un database condiviso scrivibile dai client.
+ * bisogno di un database condiviso scrivibile dai client. Col catalogo
+ * pubblicato la scelta non dipende più dall'ordine dei risultati di iTunes.
  */
 export async function pickTrack(seed: string, signal?: AbortSignal): Promise<Track> {
+  const catalog = await loadPublished(signal);
+  const scheduled = catalog?.daily[seed];
+  if (scheduled) return scheduled;
+  if (catalog?.tracks.length) {
+    const track = pickFromCatalog(catalog, seed);
+    if (track) return track;
+  }
+  return pickLegacy(seed, signal);
+}
+
+/** Scelta deterministica dal catalogo pubblicato (indipendente dall'ordine di pubblicazione). */
+export function pickFromCatalog(catalog: Pick<PublishedCatalog, 'artists' | 'tracks'>, seed: string): PublishedTrack | null {
+  const rnd = seeded(seed);
+  const artists = [...catalog.artists].sort((a, b) => a.id.localeCompare(b.id));
+  const order = shuffle(artists, rnd);
+  const pick = rnd();
+  for (const artist of order.slice(0, 10)) {
+    const top = publishedByArtist(catalog, artist.id).slice(0, 15);
+    const track = top[Math.floor(pick * top.length)];
+    if (track) return track;
+  }
+  return null;
+}
+
+/** Algoritmo storico, solo su iTunes: serve quando non c'è un catalogo pubblicato. */
+export async function pickLegacy(seed: string, signal?: AbortSignal): Promise<Track> {
   const rnd = seeded(seed);
   const order = shuffle(ARTISTS, rnd);
   const pick = rnd();
   for (const artist of order.slice(0, 5)) {
-    const tracks = await tracksByArtist(artist, signal);
+    const tracks = await legacyByArtist(artist, signal);
     const top = tracks.slice(0, 15);
     const track = top[Math.floor(pick * top.length)];
     if (track) return track;
   }
   throw new CatalogError('empty');
+}
+
+/** Ricerca nel catalogo pubblicato: ogni parola digitata deve comparire in titolo o artista. */
+export function searchPublished(catalog: PublishedCatalog, term: string): Track[] {
+  const words = normalize(term).split(' ').filter(Boolean);
+  if (!words.length) return [];
+  const scored = catalog.tracks
+    .map((t) => {
+      const title = normalize(t.title);
+      const hay = `${title} ${normalize(t.artist)}`;
+      if (!words.every((w) => hay.includes(w))) return null;
+      const score = (title.startsWith(words[0] ?? '') ? 0 : 1) * 1000 + t.rank;
+      return { t, score };
+    })
+    .filter((x): x is { t: PublishedTrack; score: number } => x !== null)
+    .sort((a, b) => a.score - b.score)
+    .map((x) => x.t);
+  return dedupe(scored)
+    .map((t) => ({ ...t, title: baseTitle(t.title) }))
+    .slice(0, 12);
 }
 
 const searchCache = new Map<string, Track[]>();
@@ -172,6 +233,8 @@ const searchCache = new Map<string, Track[]>();
 export async function searchTracks(term: string, signal?: AbortSignal): Promise<Track[]> {
   const key = normalize(term);
   if (key.length < 3) return [];
+  const catalog = await loadPublished(signal);
+  if (catalog?.tracks.length) return searchPublished(catalog, term);
   const hit = searchCache.get(key);
   if (hit) return hit;
   const found = await query({ term: term.trim().slice(0, 80), limit: '50' }, signal);

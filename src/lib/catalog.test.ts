@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { parseTrack, sameSong, searchTracks } from './catalog';
+import { parseTrack, pickFromCatalog, sameSong, searchPublished, searchTracks } from './catalog';
 import { seeded, shuffle } from './rng';
 import { baseTitle, isAlternateVersion, normalize, primaryArtist } from './text';
 
@@ -90,6 +90,46 @@ describe('searchTracks', () => {
     // Qualunque edizione sia la canzone da indovinare, la riga scelta è giusta.
     for (const edition of results.slice(0, 4)) {
       expect(sameSong(found[0]!, { id: edition.trackId, artist: edition.artistName, title: edition.trackName })).toBe(true);
+    }
+  });
+});
+
+describe('catalogo pubblicato', () => {
+  const t = (id: number, title: string, artist: string, artistId: string, rank: number) => ({
+    id,
+    title,
+    artist,
+    artistId,
+    rank,
+    previewUrl: 'https://audio-ssl.itunes.apple.com/a.m4a',
+    artwork: '',
+    url: '',
+  });
+  const catalog = {
+    version: 1,
+    daily: {},
+    artists: [
+      { id: 'vasco-rossi', name: 'Vasco Rossi' },
+      { id: 'elisa', name: 'Elisa' },
+    ],
+    tracks: [
+      t(1, 'Albachiara', 'Vasco Rossi', 'vasco-rossi', 0),
+      t(2, 'Albachiara (Live)', 'Vasco Rossi', 'vasco-rossi', 1),
+      t(3, 'Vita spericolata', 'Vasco Rossi', 'vasco-rossi', 2),
+      t(4, 'Luce (Tramonti a nord est)', 'Elisa', 'elisa', 0),
+    ],
+  };
+
+  it('cerca per parole in titolo e artista, una riga per canzone', () => {
+    expect(searchPublished(catalog, 'alba').map((x) => x.title)).toEqual(['Albachiara']);
+    expect(searchPublished(catalog, 'vasco vita').map((x) => x.title)).toEqual(['Vita spericolata']);
+    expect(searchPublished(catalog, 'luce elisa').map((x) => x.title)).toEqual(['Luce']);
+  });
+
+  it('sceglie la stessa canzone con lo stesso seme, qualunque sia l’ordine di pubblicazione', () => {
+    const reversed = { ...catalog, artists: [...catalog.artists].reverse(), tracks: [...catalog.tracks].reverse() };
+    for (const seed of ['20261213', '20261214', '20270101']) {
+      expect(pickFromCatalog(reversed, seed)?.id).toBe(pickFromCatalog(catalog, seed)?.id);
     }
   });
 });
