@@ -21,12 +21,35 @@ Il progetto nasce come fork di [Heardle Italia](https://github.com/DavideBri/hea
 | | Percorso | Come funziona |
 |---|---|---|
 | **Classica** | `/` | La canzone del giorno: sei tentativi, a ogni errore si sblocca un pezzo di brano in più (1, 2, 4, 8, 16, 30 secondi). |
-| **Party – host** | `/party/host` | Si apre su **TV, iPad o computer**: crea la stanza, mostra codice e QR, fa ascoltare le canzoni e mostra la classifica. |
-| **Party – giocatore** | `/party/play` | Ognuno entra dal proprio telefono o tablet con il codice (o il QR) e sceglie fra quattro risposte: più sei veloce, più punti fai. |
+| **Party – Regia** | `/party/host` | Il dispositivo dell'host. Sceglie fra **Online** e **In presenza**, comanda la partita e la proietta. |
+| **Party – Giocatore** | `/party/play` | Solo online: ognuno entra dal proprio telefono o tablet con il codice (o il QR). |
+| **Party – Schermo** | `/party/screen` | La vista per il pubblico, da mostrare sulla TV: niente comandi e mai la risposta prima della rivelazione. |
 
-L'app è una **PWA** installabile (su iPad: Condividi → «Aggiungi alla schermata Home»). La schermata host è pensata
-per le TV: testo che scala con lo schermo, navigazione da tastiera/telecomando, schermo sempre acceso (Wake Lock) e
-modalità a tutto schermo.
+### Le due modalità Party
+
+- **Online** – risposta multipla per tutti: i giocatori rispondono dal proprio dispositivo e, se vuole, anche l'host
+  (inserendo il proprio nome quando crea la stanza). Più sei veloce, più punti fai.
+- **In presenza** – l'host fa il presentatore: fa ascoltare il brano un pezzo alla volta come nel gioco classico
+  (1, 2, 4, 8, 16, 30 secondi), vede la risposta esatta, decide chi ha indovinato e tiene i punteggi
+  (6 punti al primo ascolto, poi 5, 4, 3, 2, 1). I giocatori non usano dispositivi.
+
+### Proiettare sulla TV (Google Cast, AirPlay, HDMI)
+
+Dalla Regia, il pulsante **Proietta** offre:
+
+- **Google Cast** – «Trasmetti lo Schermo» usa la Presentation API di Chrome per mandare lo Schermo a un Chromecast.
+- **Seconda finestra** – apre lo Schermo in un'altra finestra: per un monitor/TV via HDMI, per «Trasmetti scheda» di
+  Chrome o per condividere la finestra con AirPlay da Mac.
+- **Altro dispositivo** – si apre `/party/screen` e si inserisce il codice: per il browser di una smart TV, oppure per
+  l'**iPad/iPhone duplicato con AirPlay** (lo Schermo sull'iPad, la Regia su un altro dispositivo).
+- **Audio** – può uscire dalla Regia (predefinito; su Safari si può inviare a un dispositivo AirPlay) oppure dallo
+  Schermo proiettato.
+
+In modalità online la Regia mostra già la stessa vista del pubblico, quindi si può anche duplicare direttamente lo
+schermo dell'host. In presenza no: la Regia contiene la risposta esatta, va proiettato lo Schermo.
+
+L'app è una **PWA** installabile (su iPad: Condividi → «Aggiungi alla schermata Home»). Schermo e Regia online sono
+pensati per le TV: testo che scala con lo schermo, navigazione da tastiera/telecomando, schermo sempre acceso.
 
 ## Sviluppo
 
@@ -50,8 +73,10 @@ finisce nel bundle del browser, quindi lì non vanno mai messi segreti.
 - **Catalogo musicale** – `src/lib/catalog.ts` usa l'[iTunes Search API](https://performance-partners.apple.com/search-api),
   pubblica e senza chiavi, che fornisce anteprime da 30 secondi. La canzone del giorno è scelta in modo deterministico
   dalla data, quindi non serve un database condiviso. Per cambiare fornitore basta riscrivere questo file.
-- **Party** – Firebase Realtime Database + accesso anonimo. L'host è l'unica autorità: playlist e risposte esatte
-  restano sul suo dispositivo; nel database finisce solo ciò che i giocatori possono vedere.
+- **Party** – la Regia è l'unica autorità: playlist, risposte esatte e punteggi restano sul dispositivo dell'host.
+  Online usa Firebase Realtime Database + accesso anonimo; in presenza Firebase serve solo se si collega uno Schermo
+  con il codice. La Regia invia allo Schermo un'istantanea di ciò che il pubblico può vedere (`src/party/screenLink.ts`)
+  via BroadcastChannel, Presentation API o database.
 - **PWA** – `vite-plugin-pwa` (service worker Workbox, aggiornamento automatico).
 
 ## Sicurezza
