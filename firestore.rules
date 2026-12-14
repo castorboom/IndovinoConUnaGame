@@ -1,0 +1,22 @@
+rules_version = '2';
+
+// Backoffice del catalogo: scrive solo l'amministratore (stessa email di src/admin/store.ts).
+// Il gioco legge soltanto il catalogo pubblicato, senza accesso.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'castorboom@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    match /published/{docId} {
+      allow get: if true;
+      allow list, write: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if isAdmin();
+    }
+  }
+}
