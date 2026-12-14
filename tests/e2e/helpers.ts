@@ -38,7 +38,10 @@ function tracks(artist: string) {
   });
 }
 
-/** Simula iTunes Search API, anteprime e copertine; segnala le violazioni CSP. */
+/**
+ * Simula iTunes Search API, anteprime e copertine; segnala le violazioni CSP.
+ * Firestore risponde «nessun catalogo pubblicato»: il gioco usa iTunes.
+ */
 export async function mockCatalog(context: BrowserContext, problems: string[]): Promise<void> {
   let lastArtist = 'elisa';
   await context.route('https://itunes.apple.com/search**', (route) => {
@@ -48,6 +51,7 @@ export async function mockCatalog(context: BrowserContext, problems: string[]): 
   });
   await context.route('https://audio-ssl.itunes.apple.com/**', (route) => route.fulfill({ body: WAV, contentType: 'audio/wav' }));
   await context.route('https://*.mzstatic.com/**', (route) => route.fulfill({ body: PIXEL, contentType: 'image/png' }));
+  await context.route('https://firestore.googleapis.com/**', (route) => route.fulfill({ json: {} }));
   context.on('console', (msg) => {
     if (msg.type() === 'error') problems.push(msg.text());
   });

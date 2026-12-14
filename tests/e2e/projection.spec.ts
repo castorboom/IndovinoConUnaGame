@@ -57,7 +57,7 @@ test('online: l’host gioca anche lui e lo Schermo si proietta (seconda finestr
   // L'host risponde a risposta multipla come gli altri.
   const correct = await host.evaluate(() => JSON.parse(localStorage.getItem('icu:host:v1') ?? '{}').rounds[0].correct as number);
   await host.locator('ul li button').nth(correct).click();
-  await expect(host.getByText('la tua risposta')).toBeVisible();
+  await expect(host.getByText('La tua', { exact: true })).toBeVisible();
   await anna.locator('main button').nth((correct + 1) % 4).click();
   await expect(tv.getByRole('heading', { name: 'Classifica' })).toBeVisible();
   await expect(tv.getByRole('list', { name: 'Classifica' }).getByRole('listitem').first()).toContainText('Leo');
@@ -144,8 +144,8 @@ test('in presenza: il presentatore fa ascoltare, vede la risposta e assegna i pu
     await expect(screen.getByText(/Nessuno l.ha indovinata/)).toBeVisible();
   }
   await host.getByRole('button', { name: 'Classifica finale' }).click();
-  await expect(screen.getByText(/Vince .+ Rossi!/)).toBeVisible();
-  await expect(tv.getByText(/Vince .+ Rossi!/)).toBeVisible();
+  await expect(screen.getByText(/Vince .*Rossi!/)).toBeVisible();
+  await expect(tv.getByText(/Vince .*Rossi!/)).toBeVisible();
 
   expect(problems).toEqual([]);
 });
