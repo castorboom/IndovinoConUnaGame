@@ -46,9 +46,9 @@ test('party: host su TV, due giocatori, partita completa', async ({ browser }) =
   const option = (page: Page, index: number) => page.locator('main button').nth(index);
 
   // Round 1: Anna indovina, Bea sbaglia; quando hanno risposto tutti si rivela da solo.
-  await expect(host.getByRole('heading', { name: /Canzone 1/ })).toBeVisible();
+  await expect(host.getByRole('heading', { name: 'Round 1 / 5' })).toBeVisible();
   await expect.poll(() => host.evaluate(() => performance.getEntriesByType('resource').some((e) => e.name.includes('/preview/')))).toBe(true);
-  await expect(anna.getByText('Canzone 1 di 5')).toBeVisible();
+  await expect(anna.getByText('Round 1 / 5')).toBeVisible();
   await host.screenshot({ path: 'test-results/party-question.png' });
   await anna.screenshot({ path: 'test-results/party-player-question.png' });
   await bea.screenshot({ path: 'test-results/party-ipad-question.png' });
@@ -70,7 +70,7 @@ test('party: host su TV, due giocatori, partita completa', async ({ browser }) =
 
   // Round 2: risponde solo Anna, l'host rivela in anticipo.
   await host.getByRole('button', { name: 'Prossima canzone' }).click();
-  await expect(bea.getByText('Canzone 2 di 5')).toBeVisible();
+  await expect(bea.getByText('Round 2 / 5')).toBeVisible();
   await option(anna, await correctOf(1)).click();
   await host.getByRole('button', { name: 'Rivela subito' }).click();
   await expect(bea.getByText('Tempo scaduto')).toBeVisible();
@@ -82,11 +82,11 @@ test('party: host su TV, due giocatori, partita completa', async ({ browser }) =
 
   for (let round = 2; round < 5; round++) {
     await host.getByRole('button', { name: 'Prossima canzone' }).click();
-    await expect(anna.getByText(`Canzone ${round + 1} di 5`)).toBeVisible();
+    await expect(anna.getByText(`Round ${round + 1} / 5`)).toBeVisible();
     await host.getByRole('button', { name: 'Rivela subito' }).click();
   }
   await host.getByRole('button', { name: 'Classifica finale' }).click();
-  await expect(host.getByText(/Vince .+ Anna!/)).toBeVisible();
+  await expect(host.getByText(/Vince .*Anna!/)).toBeVisible();
   await expect(anna.getByText('1° posto')).toBeVisible();
   await expect(bea.getByText('2° posto')).toBeVisible();
   await host.screenshot({ path: 'test-results/party-final.png' });

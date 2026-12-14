@@ -47,8 +47,8 @@ test('online: l’host gioca anche lui e lo Schermo si proietta (seconda finestr
   const start = host.getByRole('button', { name: 'Inizia la partita' });
   await expect(start).toBeEnabled({ timeout: 20_000 });
   await start.click();
-  await expect(tv.getByRole('heading', { name: /Canzone 1/ })).toBeVisible();
-  await expect(windowScreen.getByRole('heading', { name: /Canzone 1/ })).toBeVisible();
+  await expect(tv.getByRole('heading', { name: 'Round 1 / 5' })).toBeVisible();
+  await expect(windowScreen.getByRole('heading', { name: 'Round 1 / 5' })).toBeVisible();
   await expect.poll(() => played(windowScreen)).toBe(true);
   await expect.poll(() => played(tv)).toBe(true);
   expect(await played(host)).toBe(false);
@@ -139,7 +139,7 @@ test('in presenza: il presentatore fa ascoltare, vede la risposta e assegna i pu
 
   for (let round = 1; round < 5; round++) {
     await host.getByRole('button', { name: 'Prossima canzone' }).click();
-    await expect(tv.getByRole('heading', { name: new RegExp(`Canzone ${round + 1}`) })).toBeVisible();
+    await expect(tv.getByRole('heading', { name: `Round ${round + 1} / 5` })).toBeVisible();
     await host.getByRole('button', { name: 'Nessuno: rivela la canzone' }).click();
     await expect(screen.getByText(/Nessuno l.ha indovinata/)).toBeVisible();
   }

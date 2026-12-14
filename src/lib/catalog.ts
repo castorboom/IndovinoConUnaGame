@@ -145,12 +145,31 @@ export interface GameTag {
   /** Primo e ultimo anno dei brani col tag, se noti. */
   from: number | null;
   to: number | null;
+  /** Fino a 4 copertine dei brani più popolari col tag (artisti diversi), per la card "album". */
+  covers: string[];
 }
 
 export interface TagIndex {
   tags: GameTag[];
   /** Quanti brani hanno almeno uno dei tag scelti. */
   count: (selected: readonly string[]) => number;
+  /** Brani in tutto il catalogo: si gioca con questi quando non si sceglie alcun tag. */
+  total: number;
+  /** Copertine per la card «Tutto il catalogo». */
+  covers: string[];
+}
+
+/** Copertine dei brani più popolari, una per artista: il mosaico della card di un tag. */
+function pickCovers(tracks: readonly PublishedTrack[], max = 4): string[] {
+  const artists = new Set<string>();
+  const covers: string[] = [];
+  for (const t of [...tracks].sort((a, b) => a.rank - b.rank)) {
+    if (!t.artwork || artists.has(t.artistId) || covers.includes(t.artwork)) continue;
+    artists.add(t.artistId);
+    covers.push(t.artwork);
+    if (covers.length === max) break;
+  }
+  return covers;
 }
 
 const hasAnyTag = (t: PublishedTrack, selected: readonly string[]) => (t.tags ?? []).some((tag) => selected.includes(tag));
@@ -161,10 +180,12 @@ export async function gameTags(signal?: AbortSignal): Promise<TagIndex> {
   const catalog = await loadPublished(signal, true);
   const tracks = catalog?.tracks ?? [];
   const map = new Map<string, GameTag>();
+  const byTag = new Map<string, PublishedTrack[]>();
   for (const t of tracks) {
     for (const name of t.tags ?? []) {
-      const tag = map.get(name) ?? { name, count: 0, from: null, to: null };
+      const tag = map.get(name) ?? { name, count: 0, from: null, to: null, covers: [] };
       tag.count++;
+      byTag.set(name, [...(byTag.get(name) ?? []), t]);
       if (t.year) {
         tag.from = tag.from === null ? t.year : Math.min(tag.from, t.year);
         tag.to = tag.to === null ? t.year : Math.max(tag.to, t.year);
@@ -172,9 +193,13 @@ export async function gameTags(signal?: AbortSignal): Promise<TagIndex> {
       map.set(name, tag);
     }
   }
+  const tags = [...map.values()].filter((t) => t.count >= 4).sort((a, b) => a.name.localeCompare(b.name, 'it'));
+  for (const tag of tags) tag.covers = pickCovers(byTag.get(tag.name) ?? []);
   return {
-    tags: [...map.values()].filter((t) => t.count >= 4).sort((a, b) => a.name.localeCompare(b.name, 'it')),
+    tags,
     count: (selected) => tracks.filter((t) => hasAnyTag(t, selected)).length,
+    total: tracks.length,
+    covers: pickCovers(tracks),
   };
 }
 

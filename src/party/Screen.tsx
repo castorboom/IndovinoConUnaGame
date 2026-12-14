@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ExpandIcon } from '../components/icons';
+import { ExpandIcon, VolumeIcon } from '../components/icons';
 import { navigate } from '../lib/router';
 import { useScreenAudio } from './audio';
 import { firebaseConfigured } from './firebase';
@@ -70,7 +70,7 @@ export default function Screen({ initialCode }: { initialCode: string }) {
                 autoCapitalize="characters"
                 autoComplete="off"
                 spellCheck={false}
-                className="w-48 rounded-xl border border-mg bg-surface px-4 py-3 text-center text-2xl font-black tracking-[0.3em] uppercase"
+                className="w-48 rounded-xl border border-edge-strong bg-surface px-4 py-3 text-center text-2xl font-black tracking-[0.3em] uppercase"
               />
               <button type="submit" className="btn btn-brand py-4!" disabled={input.length !== CODE_LENGTH}>
                 Collega
@@ -83,10 +83,11 @@ export default function Screen({ initialCode }: { initialCode: string }) {
         <button
           type="button"
           onClick={audio.unlock}
-          className="fixed inset-x-0 bottom-0 cursor-pointer bg-brand p-4 text-center text-xl font-bold"
+          className="fixed inset-x-0 bottom-0 flex cursor-pointer items-center justify-center gap-3 bg-acqua p-4 text-center text-xl font-bold text-on-acqua"
           autoFocus
         >
-          🔊 Tocca qui (o premi OK) per attivare l'audio su questo schermo
+          <VolumeIcon className="flex-none" />
+          Tocca qui (o premi OK) per attivare l'audio su questo schermo
         </button>
       )}
     </div>

@@ -114,16 +114,16 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
     <div className="grid gap-4">
       <ol className="flex flex-wrap gap-2 text-sm">
         {(['source', 'mapping', 'analysis', 'done'] as const).map((s, i) => (
-          <li key={s} className={`rounded-full px-3 py-1 ${s === step ? 'bg-brand text-white' : 'bg-surface text-line ring-1 ring-mg'}`}>
+          <li key={s} className={`rounded-full px-3 py-1 ${s === step ? 'bg-acqua text-on-acqua' : 'bg-surface text-line ring-1 ring-edge-strong'}`}>
             {i + 1}. {{ source: 'Sorgente', mapping: 'Colonne', analysis: 'Anteprima', done: 'Fatto' }[s]}
           </li>
         ))}
       </ol>
 
-      {result && <p className="rounded-lg bg-surface px-4 py-3 ring-1 ring-mg">{result}</p>}
+      {result && <p className="rounded-lg bg-surface px-4 py-3 ring-1 ring-edge-strong">{result}</p>}
 
       {step === 'source' && (
-        <section className="grid gap-4 rounded-2xl bg-surface p-5 ring-1 ring-mg">
+        <section className="grid gap-4 rounded-2xl bg-surface p-5 ring-1 ring-edge-strong">
           <label className="grid gap-1">
             <span className="font-semibold">Carica un file CSV</span>
             <span className="text-sm text-line">
@@ -143,7 +143,7 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
             <span className="font-semibold">Incolla da Excel o Google Sheets</span>
             <textarea
               rows={6}
-              className="rounded-lg bg-bg px-3 py-2 font-mono text-sm ring-1 ring-mg"
+              className="rounded-lg bg-bg px-3 py-2 font-mono text-sm ring-1 ring-edge-strong"
               placeholder={'Artista\tTitolo\tAnno\nVasco Rossi\tAlbachiara\t1979'}
               value={pasted}
               onChange={(e) => setPasted(e.target.value)}
@@ -156,7 +156,7 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
       )}
 
       {step === 'mapping' && table && (
-        <section className="grid gap-4 rounded-2xl bg-surface p-5 ring-1 ring-mg">
+        <section className="grid gap-4 rounded-2xl bg-surface p-5 ring-1 ring-edge-strong">
           <p className="text-sm text-line">
             {table.rows.length} righe {table.hasHeader ? 'con intestazione' : 'senza intestazione'}. Ho riconosciuto le colonne in
             automatico: correggi se serve.
@@ -172,7 +172,7 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
               </thead>
               <tbody>
                 {table.headers.map((h, i) => (
-                  <tr key={i} className="border-t border-mg">
+                  <tr key={i} className="border-t border-edge-strong">
                     <td className="p-2 font-semibold">{h}</td>
                     <td className="max-w-xs truncate p-2 text-line">
                       {table.rows
@@ -183,7 +183,7 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
                     </td>
                     <td className="p-2">
                       <select
-                        className="rounded bg-bg px-2 py-1 ring-1 ring-mg"
+                        className="rounded bg-bg px-2 py-1 ring-1 ring-edge-strong"
                         value={mapping[i]}
                         onChange={(e) => setMapping(mapping.map((m, j) => (j === i ? (e.target.value as Field) : m)))}
                       >
@@ -203,7 +203,7 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
           <label className="grid gap-1">
             <span className="font-semibold">Tag per tutte le righe (facoltativo)</span>
             <input
-              className="rounded-lg bg-bg px-3 py-2 ring-1 ring-mg"
+              className="rounded-lg bg-bg px-3 py-2 ring-1 ring-edge-strong"
               placeholder="Es. anni 80 — nel Party si sceglie la musica per tag"
               value={theme}
               onChange={(e) => setTheme(e.target.value)}
@@ -241,7 +241,7 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
           {!check.ok && <p className="text-negative">{check.problem}</p>}
           {built && built.errors.length > 0 && (
             <details className="text-sm">
-              <summary className="cursor-pointer text-amber-400">{built.errors.length} avvisi sulle righe</summary>
+              <summary className="cursor-pointer text-corallo">{built.errors.length} avvisi sulle righe</summary>
               <ul className="mt-2 list-disc pl-5 text-line">
                 {built.errors.slice(0, 50).map((e) => (
                   <li key={e}>{e}</li>
@@ -276,12 +276,12 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
             <>
               <div className="flex flex-wrap gap-2 text-sm">
                 {Object.entries(counts).map(([k, n]) => (
-                  <span key={k} className="rounded-full bg-surface px-3 py-1 ring-1 ring-mg">
+                  <span key={k} className="rounded-full bg-surface px-3 py-1 ring-1 ring-edge-strong">
                     {ACTION_LABEL[k as PlanAction['kind']]}: <strong>{n}</strong>
                   </span>
                 ))}
               </div>
-              <div className="overflow-x-auto rounded-2xl bg-surface ring-1 ring-mg">
+              <div className="overflow-x-auto rounded-2xl bg-surface ring-1 ring-edge-strong">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-left text-line">
@@ -296,7 +296,7 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
                     {plan.map((a, i) => {
                       const writable = a.kind === 'insert' || a.kind === 'update' || a.kind === 'theme-only';
                       return (
-                        <tr key={i} className="border-t border-mg align-middle">
+                        <tr key={i} className="border-t border-edge-strong align-middle">
                           <td className="p-2">
                             {writable && (
                               <input
@@ -321,7 +321,7 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
                             </span>
                             {a.kind === 'insert' && (
                               <>
-                                <span className={`ml-2 text-xs ${a.track.match === 'exact' ? 'text-brand-light' : 'text-amber-400'}`}>
+                                <span className={`ml-2 text-xs ${a.track.match === 'exact' ? 'text-brand-light' : 'text-corallo'}`}>
                                   {a.track.match === 'exact' ? 'abbinamento certo' : `da verificare: «${a.track.artist} – ${a.track.title}»`}
                                 </span>
                                 <span className="block text-xs text-line">

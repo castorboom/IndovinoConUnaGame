@@ -85,7 +85,7 @@ export default function Admin() {
   if (!isAdmin(user)) {
     return (
       <Shell>
-        <div className="rounded-2xl bg-surface p-6 text-center ring-1 ring-mg">
+        <div className="rounded-2xl bg-surface p-6 text-center ring-1 ring-edge-strong">
           {user && !user.isAnonymous ? (
             <>
               <p>
@@ -218,7 +218,7 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
         </button>
       </section>
 
-      <section className="grid grid-cols-2 gap-3 rounded-2xl bg-surface p-5 ring-1 ring-mg sm:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 rounded-2xl bg-surface p-5 ring-1 ring-edge-strong sm:grid-cols-4">
         <Stat label="Artisti attivi" value={`${artists.filter((a) => a.enabled).length} / ${artists.length}`} />
         <Stat label="Brani in gioco" value={String(approved)} />
         <Stat label="Da rivedere" value={String(pending)} note={pending ? 'non ancora in gioco' : undefined} />
@@ -247,12 +247,12 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
       </section>
       {busy && <p aria-live="polite">{busy}</p>}
       {message && (
-        <p role="status" className="rounded-lg bg-surface px-4 py-3 ring-1 ring-mg">
+        <p role="status" className="rounded-lg bg-surface px-4 py-3 ring-1 ring-edge-strong">
           {message}
         </p>
       )}
 
-      <nav className="flex gap-1 border-b border-mg" role="tablist">
+      <nav className="flex gap-1 border-b border-edge-strong" role="tablist">
         {(
           [
             ['catalog', 'Catalogo'],
@@ -264,7 +264,7 @@ function Dashboard({ user, onLogout }: { user: User; onLogout: () => void }) {
             key={id}
             role="tab"
             aria-selected={tab === id}
-            className={`rounded-t-lg px-4 py-2 font-semibold ${tab === id ? 'bg-surface ring-1 ring-mg' : 'text-line'}`}
+            className={`rounded-t-lg px-4 py-2 font-semibold ${tab === id ? 'bg-surface ring-1 ring-edge-strong' : 'text-line'}`}
             onClick={() => setTab(id)}
           >
             {label}
@@ -286,7 +286,7 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
     <div>
       <div className="text-xs uppercase tracking-wide text-line">{label}</div>
       <div className="text-lg font-bold">{value}</div>
-      {note && <div className="text-xs text-amber-400">{note}</div>}
+      {note && <div className="text-xs text-corallo">{note}</div>}
     </div>
   );
 }
@@ -331,7 +331,7 @@ function Catalog({
         }}
       >
         <input
-          className="min-w-0 flex-1 rounded-lg bg-surface px-3 py-2 ring-1 ring-mg"
+          className="min-w-0 flex-1 rounded-lg bg-surface px-3 py-2 ring-1 ring-edge-strong"
           placeholder="Aggiungi artista da iTunes (i brani entrano da rivedere)"
           value={newArtist}
           onChange={(e) => setNewArtist(e.target.value)}
@@ -342,13 +342,13 @@ function Catalog({
       </form>
       <div className="flex flex-wrap gap-2">
         <input
-          className="min-w-0 flex-1 rounded-lg bg-surface px-3 py-2 ring-1 ring-mg"
+          className="min-w-0 flex-1 rounded-lg bg-surface px-3 py-2 ring-1 ring-edge-strong"
           placeholder="Cerca artista o titolo…"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         />
         {themes.length > 0 && (
-          <select className="rounded-lg bg-surface px-3 py-2 ring-1 ring-mg" value={theme} onChange={(e) => setTheme(e.target.value)}>
+          <select className="rounded-lg bg-surface px-3 py-2 ring-1 ring-edge-strong" value={theme} onChange={(e) => setTheme(e.target.value)}>
             <option value="">Tutti i tag</option>
             {themes.map((t) => (
               <option key={t}>{t}</option>
@@ -398,7 +398,7 @@ function ArtistRow({
   );
 
   return (
-    <li className={`rounded-xl bg-surface ring-1 ring-mg ${artist.enabled ? '' : 'opacity-60'}`}>
+    <li className={`rounded-xl bg-surface ring-1 ring-edge-strong ${artist.enabled ? '' : 'opacity-60'}`}>
       <div className="flex items-center gap-3 p-3">
         <input
           type="checkbox"
@@ -412,11 +412,11 @@ function ArtistRow({
         </button>
         <span className="text-sm text-line">
           {count('approved')} in gioco
-          {count('pending') > 0 && <span className="text-amber-400"> · {count('pending')} da rivedere</span>} · {artist.tracks.length} totali
+          {count('pending') > 0 && <span className="text-corallo"> · {count('pending')} da rivedere</span>} · {artist.tracks.length} totali
         </span>
       </div>
       {open && (
-        <ol className="grid gap-2 border-t border-mg p-3">
+        <ol className="grid gap-2 border-t border-edge-strong p-3">
           {visible.map((t) => (
             <TrackLine key={t.id} track={t} artistName={artist.name} stats={stats.get(t.id)} onChange={setTrack} />
           ))}
@@ -440,17 +440,17 @@ function TrackLine({
   const [tags, setTags] = useState(track.tags.join(', '));
   const summary = summarize(stats);
   return (
-    <li className="grid gap-2 rounded-lg p-2 text-sm ring-1 ring-mg/50 sm:grid-cols-[1fr_auto]">
+    <li className="grid gap-2 rounded-lg p-2 text-sm ring-1 ring-edge sm:grid-cols-[1fr_auto]">
       <div className="min-w-0">
         <div className={track.status === 'rejected' ? 'text-line line-through' : 'font-semibold'}>
           {track.title}
           {track.artist !== artistName && <span className="font-normal text-line"> · {track.artist}</span>}
-          {track.match === 'uncertain' && <span className="ml-2 text-xs font-normal text-amber-400">abbinamento da verificare</span>}
+          {track.match === 'uncertain' && <span className="ml-2 text-xs font-normal text-corallo">abbinamento da verificare</span>}
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <select
             aria-label="Stato"
-            className="rounded bg-bg px-2 py-1 ring-1 ring-mg"
+            className="rounded bg-bg px-2 py-1 ring-1 ring-edge-strong"
             value={track.status}
             onChange={(e) => onChange({ ...track, status: e.target.value as TrackStatus })}
           >
@@ -462,7 +462,7 @@ function TrackLine({
           </select>
           <input
             aria-label="Anno"
-            className="w-20 rounded bg-bg px-2 py-1 ring-1 ring-mg"
+            className="w-20 rounded bg-bg px-2 py-1 ring-1 ring-edge-strong"
             placeholder="Anno"
             inputMode="numeric"
             defaultValue={track.year ?? ''}
@@ -473,7 +473,7 @@ function TrackLine({
           />
           <select
             aria-label="Difficoltà"
-            className="rounded bg-bg px-2 py-1 ring-1 ring-mg"
+            className="rounded bg-bg px-2 py-1 ring-1 ring-edge-strong"
             value={track.difficulty ?? ''}
             onChange={(e) => onChange({ ...track, difficulty: (e.target.value || undefined) as Difficulty | undefined })}
           >
@@ -484,7 +484,7 @@ function TrackLine({
           </select>
           <input
             aria-label="Tag"
-            className="min-w-32 flex-1 rounded bg-bg px-2 py-1 ring-1 ring-mg"
+            className="min-w-32 flex-1 rounded bg-bg px-2 py-1 ring-1 ring-edge-strong"
             placeholder="Tag, separati da virgola"
             value={tags}
             onChange={(e) => setTags(e.target.value)}
@@ -539,7 +539,7 @@ function ReviewQueue({ artists, onChange }: { artists: AdminArtist[]; onChange: 
     onChange([...byArtist.values()]);
   };
 
-  if (!queue.length) return <p className="text-line">Nessun brano da rivedere. 🎉</p>;
+  if (!queue.length) return <p className="text-line">Nessun brano da rivedere.</p>;
 
   return (
     <div className="grid gap-3">
@@ -555,7 +555,7 @@ function ReviewQueue({ artists, onChange }: { artists: AdminArtist[]; onChange: 
       </div>
       <ul className="grid gap-2">
         {queue.map(({ artist, track }) => (
-          <li key={`${artist.id}-${track.id}`} className="flex flex-wrap items-center gap-3 rounded-xl bg-surface p-3 ring-1 ring-mg">
+          <li key={`${artist.id}-${track.id}`} className="flex flex-wrap items-center gap-3 rounded-xl bg-surface p-3 ring-1 ring-edge-strong">
             {track.artwork && <img src={track.artwork} alt="" width="48" height="48" className="size-12 rounded" referrerPolicy="no-referrer" />}
             <div className="min-w-0 flex-1">
               <div className="font-semibold">{track.title}</div>
@@ -564,7 +564,7 @@ function ReviewQueue({ artists, onChange }: { artists: AdminArtist[]; onChange: 
                 {track.year ? ` · ${track.year}` : ''}
                 {track.themes.length ? ` · ${track.themes.join(', ')}` : ''}
               </div>
-              {track.match === 'uncertain' && <div className="text-xs text-amber-400">Abbinamento da verificare: ascolta prima di approvare</div>}
+              {track.match === 'uncertain' && <div className="text-xs text-corallo">Abbinamento da verificare: ascolta prima di approvare</div>}
             </div>
             <audio src={track.previewUrl} controls preload="none" className="h-8 w-48" />
             <button className="btn btn-positive" onClick={() => setStatus([{ artist, track }], 'approved')}>

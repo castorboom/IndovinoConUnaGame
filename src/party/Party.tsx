@@ -21,7 +21,7 @@ function Landing() {
         per primo!
       </p>
       <div className="mt-8 grid gap-4">
-        <Link href="/party/host" className="flex items-center gap-4 rounded-2xl bg-brand p-5 transition hover:brightness-110">
+        <Link href="/party/host" className="flex items-center gap-4 rounded-xl bg-corallo p-5 text-on-corallo shadow-card transition hover:brightness-110">
           <TvIcon width="44" height="44" className="flex-none" />
           <span>
             <span className="block text-xl font-bold">Ospita una partita</span>
@@ -30,14 +30,14 @@ function Landing() {
             </span>
           </span>
         </Link>
-        <Link href="/party/play" className="flex items-center gap-4 rounded-2xl bg-surface p-5 ring-1 ring-mg transition hover:brightness-125">
+        <Link href="/party/play" className="flex items-center gap-4 rounded-2xl bg-surface p-5 ring-1 ring-edge-strong transition hover:brightness-125">
           <PhoneIcon width="44" height="44" className="flex-none" />
           <span>
             <span className="block text-xl font-bold">Partecipa</span>
             <span className="block text-sm text-line">Inserisci il codice che vedi sullo schermo o inquadra il QR.</span>
           </span>
         </Link>
-        <Link href="/party/screen" className="flex items-center gap-4 rounded-2xl bg-surface p-5 ring-1 ring-mg transition hover:brightness-125">
+        <Link href="/party/screen" className="flex items-center gap-4 rounded-2xl bg-surface p-5 ring-1 ring-edge-strong transition hover:brightness-125">
           <CastIcon width="44" height="44" className="flex-none" />
           <span>
             <span className="block text-xl font-bold">Schermo</span>

@@ -18,7 +18,9 @@ import {
   type RoomState,
 } from './logic';
 import { hasJoined, joinRoom, leaveRoom, roomExists, sendAnswer, signIn, useRoomValue, useServerOffset } from './room';
-import { LETTERS, Notice, OPTION_COLORS, Screen } from './ui';
+import { AnswerCard, Avatar, Counter, FeedbackPanel, ScoreBurst, splitOption, Timer } from '../design/game';
+import { CheckIcon, CloseIcon } from '../components/icons';
+import { Equalizer, LETTERS, Notice, Screen } from './ui';
 
 interface Session {
   code: string;
@@ -74,7 +76,7 @@ function JoinForm({ uid, initialCode, onJoined }: { uid: string; initialCode: st
             spellCheck={false}
             placeholder="ABCD"
             aria-label="Codice stanza"
-            className="rounded-xl border border-mg bg-surface px-4 py-3 text-center text-4xl font-black tracking-[0.4em] uppercase"
+            className="rounded-xl border border-edge-strong bg-surface px-4 py-3 text-center text-4xl font-black tracking-[0.4em] uppercase"
           />
         </label>
         <label className="flex flex-col gap-2">
@@ -86,7 +88,7 @@ function JoinForm({ uid, initialCode, onJoined }: { uid: string; initialCode: st
             autoComplete="nickname"
             placeholder="Come ti chiami?"
             aria-label="Il tuo nome"
-            className="rounded-xl border border-mg bg-surface px-4 py-3 text-xl"
+            className="rounded-xl border border-edge-strong bg-surface px-4 py-3 text-xl"
           />
         </label>
         <fieldset>
@@ -98,7 +100,7 @@ function JoinForm({ uid, initialCode, onJoined }: { uid: string; initialCode: st
                 type="button"
                 aria-pressed={a === avatar}
                 onClick={() => setAvatar(a)}
-                className={`aspect-square cursor-pointer rounded-xl text-2xl ${a === avatar ? 'bg-brand ring-2 ring-white' : 'bg-surface'}`}
+                className={`aspect-square cursor-pointer rounded-xl text-2xl ${a === avatar ? 'bg-acqua text-on-acqua ring-2 ring-ink' : 'bg-surface'}`}
               >
                 {a}
               </button>
@@ -122,11 +124,7 @@ function TimeBar({ state, offset }: { state: RoomState; offset: number }) {
   }, []);
   const duration = state.durationMs ?? ROUND_MS;
   const left = state.startedAt ? Math.min(Math.max(1 - (now + offset - state.startedAt) / duration, 0), 1) : 1;
-  return (
-    <div className="h-2 w-full overflow-hidden rounded-full bg-mg" aria-hidden="true">
-      <div className="h-full bg-brand-light transition-[width] duration-200 ease-linear" style={{ width: `${left * 100}%` }} />
-    </div>
-  );
+  return <Timer fraction={left} seconds={Math.ceil((left * duration) / 1000)} size={64} />;
 }
 
 function Game({ uid, session, onLeave }: { uid: string; session: Session; onLeave: (removeFromRoom: boolean) => void }) {
@@ -145,12 +143,15 @@ function Game({ uid, session, onLeave }: { uid: string; session: Session; onLeav
   const rank = ranking(players ?? {}, scores ?? {}).find((r) => r.uid === uid);
 
   const header = (
-    <header className="flex items-center justify-between gap-3 border-b border-mg px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-      <span className="truncate text-lg font-bold">
-        {session.avatar} {session.name}
+    <header className="flex items-center justify-between gap-3 border-b border-edge-strong px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+      <span className="flex min-w-0 items-center gap-2 text-lg font-bold">
+        <Avatar name={session.name} avatar={session.avatar} />
+        <span className="truncate">{session.name}</span>
       </span>
       <span className="flex items-center gap-3">
-        <span className="font-bold tabular-nums">{rank?.score ?? 0} pt</span>
+        <span className="font-display font-bold tabular-nums">
+          <Counter value={rank?.score ?? 0} /> pt
+        </span>
         <button type="button" className="text-sm text-line underline" onClick={() => onLeave(true)}>
           Esci
         </button>
@@ -181,77 +182,82 @@ function Game({ uid, session, onLeave }: { uid: string; session: Session; onLeav
     );
   } else if (state.phase === 'lobby') {
     body = (
-      <div className="text-center">
-        <p className="animate-pop text-7xl">{session.avatar}</p>
-        <p className="mt-4 text-3xl font-extrabold">Sei dentro!</p>
-        <p className="mt-2 text-line">Guarda lo schermo: la partita sta per iniziare…</p>
-      </div>
+      <FeedbackPanel kind="sent" title="Sei dentro!" mark={<Avatar name={session.name} avatar={session.avatar} className="size-16! text-3xl!" />} className="w-full">
+        <p className="ind-fb__note">Guarda lo schermo: la partita sta per iniziare…</p>
+        <Equalizer className="h-6 text-viola" />
+      </FeedbackPanel>
     );
   } else if (state.phase === 'question' && state.options && roundId) {
     const options = state.options;
     body =
       choice !== null ? (
-        <div className="text-center">
-          <p className={`mx-auto flex h-24 w-24 items-center justify-center rounded-3xl text-5xl font-black ${OPTION_COLORS[choice] ?? ''}`}>
-            {LETTERS[choice]}
-          </p>
-          <p className="mt-4 text-2xl font-bold">Risposta inviata!</p>
-          <p className="mt-1 text-line">{options[choice]}</p>
-        </div>
+        <FeedbackPanel kind="sent" title="Risposta inviata!" mark={<span className="font-display text-5xl font-extrabold">{LETTERS[choice]}</span>} className="w-full">
+          <p className="ind-fb__answer font-bold">{splitOption(options[choice] ?? '').title}</p>
+          <p className="ind-fb__note">{splitOption(options[choice] ?? '').artist}</p>
+          <Equalizer className="h-6 text-viola" />
+        </FeedbackPanel>
       ) : (
         <div className="flex w-full flex-grow flex-col gap-3 self-stretch">
-          <p className="text-center text-sm font-semibold tracking-widest text-line uppercase">
-            Canzone {state.round + 1} di {state.total}
-          </p>
-          <TimeBar key={roundId} state={state} offset={offset} />
-          <div className="grid flex-grow grid-cols-1 gap-3 landscape:grid-cols-2 md:grid-cols-2">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="label-caps text-line uppercase">
+                Round {state.round + 1} / {state.total}
+              </p>
+              <p className="font-display text-xl font-bold">Che canzone è?</p>
+            </div>
+            <TimeBar key={roundId} state={state} offset={offset} />
+          </div>
+          <div key={roundId} className="grid flex-grow auto-rows-fr grid-cols-1 gap-3 landscape:grid-cols-2 md:grid-cols-2">
             {options.map((label, i) => (
-              <button
+              <AnswerCard
                 key={i}
-                type="button"
-                className={`flex cursor-pointer items-center gap-4 rounded-2xl p-4 text-left text-lg font-bold text-white active:scale-95 md:text-2xl ${OPTION_COLORS[i] ?? ''}`}
+                index={i}
+                label={label}
+                deal
+                className="h-full"
                 onClick={() => {
                   setSent({ roundId, choice: i });
                   sendAnswer(code, roundId, uid, i).catch(() => {
                     /* round già chiuso o risposta già inviata: vale ciò che ha il server */
                   });
                 }}
-              >
-                <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-black/25 text-2xl font-black">
-                  {LETTERS[i]}
-                </span>
-                <span>{label}</span>
-              </button>
+              />
             ))}
           </div>
         </div>
       );
   } else if (state.phase === 'reveal' && state.reveal) {
     const right = choice === state.reveal.correct;
+    const kind = right ? 'correct' : choice === null ? 'timeout' : 'wrong';
     body = (
-      <div className="text-center">
-        <p className="animate-pop text-7xl">{right ? '✅' : choice === null ? '⏱️' : '❌'}</p>
-        <p className="mt-3 text-3xl font-extrabold">{right ? 'Esatto!' : choice === null ? 'Tempo scaduto' : 'Sbagliato'}</p>
-        {right && rank && <p className="mt-1 text-2xl font-bold text-brand-light">+{rank.delta} punti</p>}
-        {right && rank && rank.streak > 1 && <p className="text-line">🔥 Serie di {rank.streak}</p>}
-        <p className="mt-5 text-line">Era:</p>
-        <p className="text-xl font-bold">{state.reveal.title}</p>
-        <p className="text-line">{state.reveal.artist}</p>
-        {rank && <p className="mt-5 text-lg">Sei {rank.position}° in classifica</p>}
-      </div>
+      <FeedbackPanel
+        kind={kind}
+        title={right ? 'Esatto!' : choice === null ? 'Tempo scaduto' : 'Sbagliato'}
+        mark={right ? <CheckIcon width="64" height="64" strokeWidth="3" /> : choice === null ? <span className="font-display text-5xl font-extrabold">0</span> : <CloseIcon width="64" height="64" strokeWidth="3" />}
+        className="w-full"
+      >
+        {right && rank && <ScoreBurst points={rank.delta} label={rank.streak > 1 ? `Serie di ${rank.streak}` : 'punti'} className="ind-burst--ink" />}
+        <p className="ind-fb__note">Era</p>
+        <p className="ind-fb__answer -mt-3 font-bold">{state.reveal.title}</p>
+        <p className="ind-fb__note -mt-3">{state.reveal.artist}</p>
+        {rank && <p className="ind-fb__answer font-display font-bold">Sei {rank.position}° in classifica</p>}
+      </FeedbackPanel>
     );
   } else if (state.phase === 'final') {
     body = (
-      <div className="text-center">
-        <p className="animate-pop text-7xl">{rank?.position === 1 ? '🏆' : '🎉'}</p>
-        <p className="mt-3 text-3xl font-extrabold">Partita finita!</p>
+      <FeedbackPanel
+        kind={rank?.position === 1 ? 'correct' : 'sent'}
+        title="Partita finita!"
+        mark={<span className="font-display text-5xl font-extrabold">{rank ? `${rank.position}°` : '–'}</span>}
+        className="w-full"
+      >
         {rank && (
-          <p className="mt-2 text-xl">
+          <p className="ind-fb__answer">
             {rank.position}° posto con <b>{rank.score}</b> punti
           </p>
         )}
-        <p className="mt-4 text-line">Resta qui: l'host può avviare una nuova partita.</p>
-      </div>
+        <p className="ind-fb__note">Resta qui: l'host può avviare una nuova partita.</p>
+      </FeedbackPanel>
     );
   } else {
     body = <p className="text-center text-line">In attesa…</p>;

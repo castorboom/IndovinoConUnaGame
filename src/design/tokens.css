@@ -1,0 +1,108 @@
+/* L'Indovino con Una! — generated from tokens.json */
+@font-face { font-family: "Unbounded"; src: url("fonts/Unbounded-Variable.woff2") format("woff2"); font-weight: 200 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Atkinson Hyperlegible Next"; src: url("fonts/AtkinsonHyperlegibleNext-Variable.woff2") format("woff2"); font-weight: 200 800; font-style: normal; font-display: swap; }
+@font-face { font-family: "Atkinson Hyperlegible Next"; src: url("fonts/AtkinsonHyperlegibleNext-Italic-Variable.woff2") format("woff2"); font-weight: 200 800; font-style: italic; font-display: swap; }
+:root, [data-theme="palco"] {
+  --surface: #121212;
+  --surface-sunken: #0b0b0d;
+  --surface-raised: #1c1c20;
+  --surface-high: #27272d;
+  --line: #3b3b43;
+  --line-strong: #6b6b76;
+  --ink: #f6f3ec;
+  --ink-muted: #b9b5ad;
+  --ink-faint: #8f8b84;
+  --acqua: #1fc7ad;
+  --on-acqua: #06201c;
+  --acqua-soft: #0f3a34;
+  --acqua-brand: #008d7e;
+  --verde-notte: #005847;
+  --verde-menta: #7dc189;
+  --corallo: #ff7a5c;
+  --on-corallo: #22100b;
+  --corallo-soft: #3d1d16;
+  --viola: #b28cff;
+  --on-viola: #1b1030;
+  --viola-soft: #2a1f45;
+  --risposta-a: #d4343f;
+  --risposta-b: #2f62e0;
+  --risposta-c: #f2b81f;
+  --risposta-d: #13804a;
+  --on-risposta: #ffffff;
+  --on-risposta-c: #1a1405;
+  --errore: #ff6b7a;
+  --on-errore: #22100b;
+  --focus: #ffe066;
+  --scrim: rgba(5,5,8,0.72);
+  --shadow-card: 0 10px 30px rgba(0,0,0,0.5);
+  --shadow-glow: 0 0 0 1px rgba(31,199,173,0.45), 0 0 36px rgba(31,199,173,0.35);
+}
+[data-theme="riviera"] {
+  --surface: #fbf5ea;
+  --surface-sunken: #f1e8d6;
+  --surface-raised: #ffffff;
+  --surface-high: #f6eedf;
+  --line: #ddd0b8;
+  --line-strong: #9c8c6c;
+  --ink: #1c1914;
+  --ink-muted: #5c5448;
+  --ink-faint: #7a7062;
+  --acqua: #007a6a;
+  --on-acqua: #ffffff;
+  --acqua-soft: #e3f6f2;
+  --acqua-brand: #008d7e;
+  --verde-notte: #005847;
+  --verde-menta: #7dc189;
+  --corallo: #c2412a;
+  --on-corallo: #ffffff;
+  --corallo-soft: #fbe0d8;
+  --viola: #6a3fd6;
+  --on-viola: #ffffff;
+  --viola-soft: #ebe3fb;
+  --risposta-a: #d4343f;
+  --risposta-b: #2f62e0;
+  --risposta-c: #f2b81f;
+  --risposta-d: #13804a;
+  --on-risposta: #ffffff;
+  --on-risposta-c: #1a1405;
+  --errore: #b8342c;
+  --on-errore: #ffffff;
+  --focus: #1f4fd1;
+  --scrim: rgba(28,25,20,0.55);
+  --shadow-card: 0 4px 0 #1c1914;
+  --shadow-glow: 0 0 0 3px #1c1914;
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
+  --radius-xl: 32px;
+  --radius-pill: 999px;
+  --tap-min: 48px;
+  --tap-lg: 64px;
+  --tap-tv: 88px;
+  --focus-width: 3px;
+  --font-display: "Unbounded", "Arial Black", system-ui, sans-serif;
+  --font-text: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.display-tv { font-family: var(--font-display); font-size: 72px; line-height: 76px; font-weight: 800; }
+.display-l { font-family: var(--font-display); font-size: 44px; line-height: 48px; font-weight: 800; }
+.display-m { font-family: var(--font-display); font-size: 30px; line-height: 36px; font-weight: 700; }
+.label-caps { font-family: var(--font-display); font-size: 14px; line-height: 18px; font-weight: 700; letter-spacing: 0.06em; }
+.title { font-family: var(--font-text); font-size: 24px; line-height: 30px; font-weight: 700; }
+.body-l { font-family: var(--font-text); font-size: 20px; line-height: 28px; font-weight: 400; }
+.body { font-family: var(--font-text); font-size: 17px; line-height: 24px; font-weight: 400; }
+.label { font-family: var(--font-text); font-size: 15px; line-height: 20px; font-weight: 700; }
+.caption { font-family: var(--font-text); font-size: 13px; line-height: 18px; font-weight: 400; }
+.tv-question { font-family: var(--font-text); font-size: 56px; line-height: 64px; font-weight: 700; }
+.tv-answer { font-family: var(--font-text); font-size: 40px; line-height: 48px; font-weight: 700; }
+.tv-meta { font-family: var(--font-text); font-size: 28px; line-height: 36px; font-weight: 400; }

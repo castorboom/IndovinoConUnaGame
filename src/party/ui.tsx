@@ -3,7 +3,12 @@ import { BackIcon } from '../components/icons';
 import { Link } from '../lib/router';
 
 export const LETTERS = ['A', 'B', 'C', 'D'] as const;
-export const OPTION_COLORS = ['bg-rose-600', 'bg-sky-600', 'bg-amber-600', 'bg-emerald-600'] as const;
+export const OPTION_COLORS = [
+  'bg-risposta-a text-on-risposta',
+  'bg-risposta-b text-on-risposta',
+  'bg-risposta-c text-on-risposta-c',
+  'bg-risposta-d text-on-risposta',
+] as const;
 
 export function Equalizer({ className = '' }: { className?: string }) {
   return (
@@ -28,7 +33,7 @@ export function Screen({ children, back = '/party' }: { children: ReactNode; bac
 
 export function Notice({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="rounded-lg border border-negative bg-negative/15 px-4 py-3 text-center">
+    <p role="alert" className="rounded-md border-2 border-errore bg-corallo-soft px-4 py-3 text-ink text-center">
       {children}
     </p>
   );

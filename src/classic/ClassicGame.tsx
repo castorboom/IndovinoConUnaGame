@@ -27,12 +27,12 @@ import { About, HowToPlay, StatsModal, Thanks, type ModalName } from './Modals';
 import { SongSearch } from './SongSearch';
 
 const WIN_MESSAGES = [
-  '🏆 Qualcuno ha detto orecchio assoluto? 🏆',
-  'WOW! Congratulazioni per averla riconosciuta così presto 🥳',
-  'Ooooh, sei stato velocissimo! 😁',
-  'Ottimo, sei un vero asso delle HIT! 🥳',
+  'Qualcuno ha detto orecchio assoluto?',
+  'Wow! Congratulazioni per averla riconosciuta così presto.',
+  'Ooooh, sei stato velocissimo!',
+  'Ottimo, sei un vero asso delle hit!',
   'E anche questa ce la siamo portata a casa!',
-  'Per un pelo... La prossima andrà sicuramente meglio 😜',
+  'Per un pelo… La prossima andrà sicuramente meglio.',
 ];
 const FAIL_MESSAGE = 'Non ti preoccupare, chiedi ai tuoi amici, magari loro la sanno!';
 const SONG_LENGTH = BREAKS[BREAKS.length - 1] ?? 30;
@@ -49,7 +49,7 @@ function hasPlayed(): boolean {
 
 function Header({ open }: { open: (modal: ModalName) => void }) {
   return (
-    <header className="flex-none border-b border-mg">
+    <header className="flex-none border-b border-edge-strong">
       <div className="mx-auto flex max-w-screen-md items-center p-2">
         <div className="flex flex-1">
           <button type="button" className="icon-btn" aria-label="Informazioni" onClick={() => open('about')}>
@@ -81,10 +81,10 @@ function GuessRows({ guesses }: { guesses: Guess[] }) {
       {Array.from({ length: MAX_GUESSES }, (_, i) => {
         const guess = guesses[i];
         return (
-          <li key={i} className="flex min-h-11 items-center gap-2 border border-mg p-2">
+          <li key={i} className="flex min-h-11 items-center gap-2 border border-edge-strong p-2">
             {guess?.kind === 'skip' && (
               <>
-                <SquareIcon className="text-mg" />
+                <SquareIcon className="text-edge-strong" />
                 <span className="font-bold tracking-widest text-line">SALTATO</span>
               </>
             )}
@@ -104,7 +104,7 @@ function GuessRows({ guesses }: { guesses: Guess[] }) {
 function Progress({ position, step }: { position: number; step: number }) {
   const unlocked = BREAKS[step] ?? SONG_LENGTH;
   return (
-    <div className="border-t border-mg">
+    <div className="border-t border-edge-strong">
       <div className="relative mx-auto h-3 max-w-screen-sm overflow-hidden" aria-hidden="true">
         <div className="absolute h-full bg-mg" style={{ width: `${(unlocked / SONG_LENGTH) * 100}%` }} />
         <div className="absolute h-full bg-positive" style={{ width: `${(Math.min(position, unlocked) / SONG_LENGTH) * 100}%` }} />
@@ -122,7 +122,7 @@ function Progress({ position, step }: { position: number; step: number }) {
 
 function Controls({ playing, position, limit, toggle, failed }: { playing: boolean; position: number; limit: number; toggle: () => void; failed: boolean }) {
   return (
-    <div className="border-t border-mg">
+    <div className="border-t border-edge-strong">
       <div className="mx-auto flex max-w-screen-sm items-center justify-between px-3 py-2">
         <span className="tabular-nums">{clock(position)}</span>
         <button
@@ -247,7 +247,7 @@ function Result({ track, game, onAnother }: { track: Track; game: Game; onAnothe
           <button type="button" className="btn btn-positive rounded-full!" onClick={share}>
             {copied ? 'Copiato' : 'Condividi il risultato'}
           </button>
-          <a className="btn rounded-full! bg-sky-600 text-white" href={tweet} target="_blank" rel="noopener noreferrer">
+          <a className="btn btn-muted" href={tweet} target="_blank" rel="noopener noreferrer">
             Condividi su X
           </a>
           <button type="button" className="btn btn-muted rounded-full!" onClick={onAnother}>

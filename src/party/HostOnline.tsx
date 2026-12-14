@@ -287,13 +287,13 @@ export default function HostOnline({ uid, initial, onExit }: { uid: string; init
                   aria-label={`${n} canzoni`}
                   disabled={!nextAllowed.includes(n)}
                   onClick={() => setRounds(n)}
-                  className={`h-12 w-12 cursor-pointer rounded-xl font-black disabled:cursor-not-allowed disabled:opacity-35 ${n === rounds ? 'bg-brand ring-2 ring-white' : 'bg-surface'}`}
+                  className={`h-12 w-12 cursor-pointer rounded-xl font-black disabled:cursor-not-allowed disabled:opacity-35 ${n === rounds ? 'bg-acqua text-on-acqua ring-2 ring-ink' : 'bg-surface'}`}
                 >
                   {n}
                 </button>
               ))}
             </span>
-            <button type="button" className={big} onClick={again} disabled={tagIndex.tags.length > 0 && (!nextTags.length || !nextAllowed.length)} autoFocus>
+            <button type="button" className={big} onClick={again} disabled={tagIndex.tags.length > 0 && !nextAllowed.length} autoFocus>
               Gioca ancora
             </button>
             <button type="button" className="btn btn-muted py-4!" onClick={close}>

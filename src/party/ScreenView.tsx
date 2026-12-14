@@ -1,9 +1,10 @@
 import QRCode from 'qrcode';
 import { useEffect, useState, type ReactNode } from 'react';
 import { CloseIcon } from '../components/icons';
+import { AnswerCard, Avatar, Confetti, Leaderboard as BoardList, Podium, RevealCard, stagger, Timer, type AnswerState } from '../design/game';
 import { useElapsed } from './audio';
 import { points, ROUND_MS, stepPoints, stepSeconds, STEPS, type ScreenPlayer, type ScreenSnapshot } from './logic';
-import { Equalizer, LETTERS, OPTION_COLORS } from './ui';
+import { Equalizer } from './ui';
 
 /** Su TV il testo deve essere leggibile da lontano: scaliamo l'unità `rem`. */
 function useTvScale(): void {
@@ -33,21 +34,12 @@ function useQr(text: string | null): string | null {
 }
 
 export function Leaderboard({ rows, showDelta, limit = 8 }: { rows: ScreenPlayer[]; showDelta: boolean; limit?: number }) {
-  return (
-    <ol className="space-y-2" aria-label="Classifica">
-      {rows.slice(0, limit).map((r) => (
-        <li key={r.id} className="flex items-center gap-3 rounded-xl bg-surface px-4 py-2 text-xl">
-          <span className="w-8 font-black text-line tabular-nums">{r.position}</span>
-          <span className="text-2xl">{r.avatar}</span>
-          <span className="min-w-0 flex-1 truncate font-bold">{r.name}</span>
-          {showDelta && r.delta > 0 && <span className="font-bold text-brand-light">+{r.delta}</span>}
-          {showDelta && r.streak > 1 && <span title={`Serie di ${r.streak}`}>🔥</span>}
-          <span className="w-20 text-right font-black tabular-nums">{r.score}</span>
-        </li>
-      ))}
-      {rows.length > limit && <li className="text-center text-line">…e altri {rows.length - limit}</li>}
-    </ol>
-  );
+  return <BoardList rows={rows} showDelta={showDelta} limit={limit} />;
+}
+
+/** Etichetta di stato in maiuscolo (ROUND, CLASSIFICA…), come `label-caps`. */
+function Caps({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <h2 className={`font-display text-[1rem] font-bold tracking-[0.08em] text-line uppercase ${className}`}>{children}</h2>;
 }
 
 function Options({
@@ -55,51 +47,45 @@ function Options({
   correct,
   picked,
   onPick,
+  dealKey,
 }: {
   options: string[];
   correct?: number;
   picked?: number | null;
   onPick?: (index: number) => void;
+  /** Cambia a ogni round: le carte vengono distribuite di nuovo. */
+  dealKey?: string;
 }) {
+  const stateOf = (i: number): AnswerState => {
+    if (correct !== undefined) return correct === i ? 'correct' : 'dimmed';
+    if (picked != null) return picked === i ? 'selected' : 'dimmed';
+    return 'idle';
+  };
   return (
     // Sempre 2×2: su TV le 4 risposte devono stare tutte nello schermo.
-    <ul className="grid grid-cols-2 gap-[1.5vmin]">
-      {options.map((label, i) => {
-        const body = (
-          <>
-            <span className="flex size-[2em] flex-none items-center justify-center rounded-xl bg-black/25 font-black">{LETTERS[i]}</span>
-            <span className="line-clamp-2 min-w-0 flex-1 leading-tight [overflow-wrap:anywhere]" title={label}>
-              {label}
-            </span>
-            {correct === i && <span className="flex-none text-[1.4em]">✓</span>}
-            {correct === undefined && picked === i && <span className="flex-none text-sm">la tua risposta</span>}
-          </>
-        );
-        const look = `flex h-full min-h-[3.5em] w-full items-center gap-3 rounded-2xl px-[1.6vmin] py-[1.2vmin] text-left text-xl font-bold transition ${OPTION_COLORS[i] ?? ''} ${
-          (correct !== undefined && correct !== i) || (correct === undefined && picked != null && picked !== i) ? 'opacity-25' : ''
-        } ${correct === i || (correct === undefined && picked === i) ? 'ring-4 ring-white' : ''}`;
-        return (
-          <li key={i}>
-            {onPick ? (
-              <button type="button" className={`${look} cursor-pointer active:scale-95`} onClick={() => onPick(i)}>
-                {body}
-              </button>
-            ) : (
-              <div className={look}>{body}</div>
-            )}
-          </li>
-        );
-      })}
+    <ul key={dealKey} className="grid grid-cols-2 gap-[1.5vmin]">
+      {options.map((label, i) => (
+        <li key={i} className="flex">
+          <AnswerCard
+            index={i}
+            label={label}
+            state={stateOf(i)}
+            deal={correct === undefined}
+            badge={correct === i ? '✓ Giusta' : correct === undefined && picked === i ? 'La tua' : undefined}
+            onClick={onPick && correct === undefined ? () => onPick(i) : undefined}
+          />
+        </li>
+      ))}
     </ul>
   );
 }
 
 function Players({ players, onKick }: { players: ScreenPlayer[]; onKick?: (id: string) => void }) {
   return (
-    <ul className="mt-4 flex flex-grow flex-wrap content-start gap-3" aria-live="polite">
-      {players.map((p) => (
-        <li key={p.id} className={`flex animate-pop items-center gap-2 rounded-full bg-surface py-2 pl-4 text-xl font-bold ${onKick ? 'pr-2' : 'pr-5'}`}>
-          <span className="text-2xl">{p.avatar}</span>
+    <ul className="ind-lobby__grid mt-4 flex-grow content-start" aria-live="polite">
+      {players.map((p, i) => (
+        <li key={p.id} className={`ind-lobby__chip ind-anim-pop ${onKick ? 'pr-2!' : ''}`} style={stagger(Math.min(i, 6))}>
+          <Avatar name={p.name} avatar={p.avatar} />
           {p.name}
           {onKick && (
             <button type="button" className="icon-btn text-line!" aria-label={`Rimuovi ${p.name}`} onClick={() => onKick(p.id)}>
@@ -108,21 +94,40 @@ function Players({ players, onKick }: { players: ScreenPlayer[]; onKick?: (id: s
           )}
         </li>
       ))}
-      {!players.length && <li className="text-xl text-line">In attesa dei giocatori…</li>}
+      {!players.length && (
+        <li className="ind-lobby__wait">
+          <Equalizer className="h-[1.2em] text-viola" />
+          In attesa dei giocatori…
+        </li>
+      )}
     </ul>
   );
 }
 
+/** I sei ascolti della modalità in presenza: segmenti che si aprono e si riempiono. */
 function StepBar({ step, elapsed }: { step: number; elapsed: number }) {
-  const total = STEPS[STEPS.length - 1] ?? 30;
   const unlocked = stepSeconds(step);
   return (
-    <div className="relative h-5 w-full overflow-hidden rounded-full bg-surface" aria-hidden="true">
-      <div className="absolute h-full bg-mg" style={{ width: `${(unlocked / total) * 100}%` }} />
-      <div className="absolute h-full bg-brand-light" style={{ width: `${(Math.min(elapsed, unlocked) / total) * 100}%` }} />
-      {STEPS.map((s) => (
-        <div key={s} className="absolute h-full w-0.5 bg-bg" style={{ left: `${(s / total) * 100}%` }} />
-      ))}
+    <div className="ind-snip w-full" aria-hidden="true">
+      <div className="ind-snip__track" style={{ gridTemplateColumns: STEPS.map((s, i) => `${s - (STEPS[i - 1] ?? 0)}fr`).join(' ') }}>
+        {STEPS.map((s, i) => {
+          const from = STEPS[i - 1] ?? 0;
+          const open = s <= unlocked;
+          const fill = open ? Math.min(Math.max((elapsed - from) / (s - from), 0), 1) : 0;
+          return (
+            <span key={s} className={`ind-snip__seg h-[0.8rem]! ${open ? 'ind-snip__seg--open' : ''}`}>
+              <span className="absolute inset-0 origin-left bg-acqua" style={{ transform: `scaleX(${fill})` }} />
+            </span>
+          );
+        })}
+      </div>
+      <div className="ind-snip__labels text-[0.9rem]!" style={{ gridTemplateColumns: STEPS.map((s, i) => `${s - (STEPS[i - 1] ?? 0)}fr`).join(' ') }}>
+        {STEPS.map((s) => (
+          <span key={s} className={s === unlocked ? 'is-current' : ''}>
+            {s}s
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
@@ -137,16 +142,24 @@ export interface ScreenViewProps {
 }
 
 /** Ciò che vede il pubblico: usato dallo Schermo proiettato e dalla Regia online. */
-export function ScreenView({ snap, onKick, onPick, picked }: ScreenViewProps) {
+export function ScreenView(props: ScreenViewProps) {
   useTvScale();
+  return (
+    <div className="tv-stage relative flex flex-grow flex-col">
+      <Stage {...props} />
+    </div>
+  );
+}
+
+function Stage({ snap, onKick, onPick, picked }: ScreenViewProps) {
   const elapsed = useElapsed(snap.audio);
   const playing = snap.audio?.playing === true;
   const joinUrl = snap.code ? `${location.origin}/party/play/${snap.code}` : null;
   const qr = useQr(snap.mode === 'online' && snap.phase === 'lobby' ? joinUrl : null);
   const heading = (
-    <h2 className="text-4xl font-extrabold">
-      Canzone {snap.round + 1} <span className="text-line">di {snap.total}</span>
-    </h2>
+    <Caps>
+      Round {snap.round + 1} / {snap.total}
+    </Caps>
   );
 
   if (snap.phase === 'lobby' && snap.mode === 'online') {
@@ -155,15 +168,35 @@ export function ScreenView({ snap, onKick, onPick, picked }: ScreenViewProps) {
         <section className="flex flex-col items-center text-center">
           <p className="text-xl text-line">Inquadra il QR oppure vai su</p>
           <p className="text-2xl font-bold">{location.host}/party</p>
-          {qr && <img src={qr} alt="Codice QR per entrare nella stanza" width="320" height="320" className="mt-4 h-64 w-64 rounded-2xl bg-white p-2" />}
-          <p className="mt-4 text-xl text-line">e inserisci il codice</p>
-          <p className="text-7xl font-black tracking-[0.25em] text-brand-light" data-testid="room-code">
-            {snap.code}
+          {qr && (
+            <img
+              src={qr}
+              alt="Codice QR per entrare nella stanza"
+              width="320"
+              height="320"
+              className="ind-anim-pop mt-4 h-64 w-64 rounded-lg bg-white p-2 shadow-card"
+            />
+          )}
+          <Caps className="mt-5">Codice</Caps>
+          <p className="mt-2 flex gap-[0.4em] font-display text-6xl font-extrabold">
+            <span className="sr-only" data-testid="room-code">
+              {snap.code}
+            </span>
+            {(snap.code ?? '').split('').map((ch, i) => (
+              <span
+                key={i}
+                aria-hidden="true"
+                className="ind-anim-drop grid h-[1.5em] w-[1.15em] place-items-center rounded-md border-2 border-acqua bg-surface"
+                style={{ animationDelay: `${i * 90}ms` }}
+              >
+                {ch}
+              </span>
+            ))}
           </p>
         </section>
         <section className="flex h-full flex-col">
           <h2 className="text-3xl font-extrabold">
-            Giocatori <span className="text-line">({snap.players.length})</span>
+            Giocatori <span className="text-line tabular-nums">({snap.players.length})</span>
           </h2>
           <Players players={snap.players} onKick={onKick} />
         </section>
@@ -174,7 +207,8 @@ export function ScreenView({ snap, onKick, onPick, picked }: ScreenViewProps) {
   if (snap.phase === 'lobby') {
     return (
       <div className="flex flex-grow flex-col items-center justify-center gap-6 text-center">
-        <h2 className="text-6xl font-black">Pronti a indovinare?</h2>
+        <Equalizer className="h-[5rem] text-acqua" />
+        <h2 className="ind-anim-pop text-6xl font-extrabold">Pronti a indovinare?</h2>
         <p className="max-w-3xl text-2xl text-line">
           Ascoltate il frammento e dite il titolo ad alta voce: prima indovinate, più punti fate. A ogni tentativo il
           brano si allunga.
@@ -188,23 +222,27 @@ export function ScreenView({ snap, onKick, onPick, picked }: ScreenViewProps) {
 
   if (snap.phase === 'question' && snap.mode === 'online') {
     const left = snap.audio ? Math.max(0, 1 - (elapsed * 1000) / ROUND_MS) : 1;
+    const seconds = Math.ceil((left * ROUND_MS) / 1000);
     return (
       <div className="flex flex-grow flex-col gap-6">
-        <div className="flex items-end justify-between">
-          {heading}
-          <p className="text-2xl font-bold" aria-live="polite">
-            {snap.answered ?? 0}/{snap.players.length} risposte
-          </p>
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            {heading}
+            <p className="mt-1 font-display text-4xl font-bold">Che canzone è?</p>
+          </div>
+          <Timer fraction={left} seconds={seconds} size={110} />
         </div>
         <div className="flex min-h-0 flex-grow flex-col items-center justify-center gap-[1.5vmin]">
-          <Equalizer className="h-[12vmin] text-brand-light" />
-          <p className="text-3xl font-bold">Che canzone è?</p>
-          <p className="text-5xl font-black text-brand-light tabular-nums">{points(elapsed * 1000, 1)}</p>
+          <Equalizer className="h-[10vmin] text-acqua" />
+          <p className="font-display text-5xl font-extrabold text-acqua tabular-nums">{points(elapsed * 1000, 1)}</p>
+          <p className="text-xl font-bold text-line" aria-live="polite">
+            <span className="tabular-nums">
+              {snap.answered ?? 0}/{snap.players.length}
+            </span>{' '}
+            hanno risposto
+          </p>
         </div>
-        <div className="h-4 overflow-hidden rounded-full bg-mg" aria-hidden="true">
-          <div className="h-full bg-brand-light transition-[width] duration-200 ease-linear" style={{ width: `${left * 100}%` }} />
-        </div>
-        {snap.options && <Options options={snap.options} picked={picked} onPick={onPick} />}
+        {snap.options && <Options options={snap.options} picked={picked} onPick={onPick} dealKey={`${snap.round}`} />}
       </div>
     );
   }
@@ -216,25 +254,19 @@ export function ScreenView({ snap, onKick, onPick, picked }: ScreenViewProps) {
         <section className="flex h-full flex-col gap-6">
           {heading}
           <div className="flex flex-grow flex-col items-center justify-center gap-4 text-center">
-            {playing ? (
-              <Equalizer className="h-32 text-brand-light" />
-            ) : (
-              <p className="flex h-32 items-center text-8xl" aria-hidden="true">
-                🤔
-              </p>
-            )}
-            <p className="text-3xl font-bold">{playing ? 'In ascolto…' : 'Che canzone è?'}</p>
+            <Equalizer className={`h-32 ${playing ? 'text-acqua' : 'text-edge-strong [&_.eq-bar]:[animation-play-state:paused]'}`} />
+            <p className="font-display text-4xl font-extrabold">{playing ? 'In ascolto…' : 'Che canzone è?'}</p>
             <p className="text-2xl text-line">
               Ascolto {step + 1} di {STEPS.length} · {stepSeconds(step)} {stepSeconds(step) === 1 ? 'secondo' : 'secondi'}
             </p>
-            <p className="text-5xl font-black text-brand-light">
+            <p key={step} className="ind-anim-pop rounded-pill bg-acqua px-6 py-2 font-display text-4xl font-extrabold text-on-acqua">
               Vale {stepPoints(step)} {stepPoints(step) === 1 ? 'punto' : 'punti'}
             </p>
           </div>
           <StepBar step={step} elapsed={elapsed} />
         </section>
         <section className="flex flex-col gap-4">
-          <h2 className="text-3xl font-extrabold">Classifica</h2>
+          <Caps>Classifica</Caps>
           <Leaderboard rows={snap.players} showDelta={false} />
         </section>
       </div>
@@ -245,26 +277,20 @@ export function ScreenView({ snap, onKick, onPick, picked }: ScreenViewProps) {
     const r = snap.reveal;
     return (
       <div className="grid flex-grow items-start gap-8 landscape:grid-cols-2">
-        <section className="flex flex-col gap-5">
-          <div className="flex items-center gap-5">
-            {r.artwork && <img src={r.artwork} alt="" width="200" height="200" referrerPolicy="no-referrer" className="h-44 w-44 animate-pop rounded-2xl" />}
-            <div>
-              <p className="text-lg text-line">
-                Canzone {snap.round + 1} di {snap.total}
-              </p>
-              <p className="text-4xl font-black">{r.title}</p>
-              <p className="text-2xl text-line">{r.artist}</p>
-            </div>
-          </div>
+        <section className="flex flex-col gap-6">
+          <Caps>
+            Round {snap.round + 1} / {snap.total}
+          </Caps>
+          <RevealCard title={r.title} artist={r.artist} artwork={r.artwork} kicker="Era" />
           {snap.mode === 'online' && snap.options && <Options options={snap.options} correct={r.correct} />}
           {snap.mode === 'offline' && (
-            <p className="animate-pop text-3xl font-bold text-brand-light">
-              {r.winner ? `🎉 Indovinata da ${r.winner}!` : 'Nessuno l’ha indovinata 😅'}
+            <p className={`ind-anim-stamp font-display text-4xl font-extrabold ${r.winner ? 'text-acqua' : 'text-line'}`} style={{ animationDelay: '700ms' }}>
+              {r.winner ? `Indovinata da ${r.winner}!` : 'Nessuno l’ha indovinata'}
             </p>
           )}
         </section>
         <section className="flex flex-col gap-4">
-          <h2 className="text-3xl font-extrabold">Classifica</h2>
+          <Caps>Classifica</Caps>
           <Leaderboard rows={snap.players} showDelta />
         </section>
       </div>
@@ -274,14 +300,16 @@ export function ScreenView({ snap, onKick, onPick, picked }: ScreenViewProps) {
   if (snap.phase === 'final') {
     const winner = snap.players[0];
     return (
-      <div className="mx-auto flex w-full max-w-3xl flex-grow flex-col gap-6">
-        <h2 className="text-center text-5xl font-black">🏆 Classifica finale</h2>
+      <div className="mx-auto flex w-full max-w-4xl flex-grow flex-col gap-6">
+        <Confetti />
+        <h2 className="ind-anim-stamp text-center text-5xl font-extrabold">Partita finita!</h2>
         {winner && (
-          <p className="animate-pop text-center text-3xl font-bold text-brand-light">
-            Vince {winner.avatar} {winner.name}!
+          <p className="ind-anim-rise text-center font-display text-3xl font-bold text-acqua" style={{ animationDelay: '1400ms' }}>
+            Vince {winner.name}!
           </p>
         )}
-        <Leaderboard rows={snap.players} showDelta={false} limit={10} />
+        <Podium rows={snap.players} />
+        {snap.players.length > 3 && <Leaderboard rows={snap.players.slice(3)} showDelta={false} limit={7} />}
       </div>
     );
   }
@@ -295,8 +323,8 @@ export function ScreenHeader({ snap, children }: { snap: ScreenSnapshot | null; 
       <img src="/IndovinoConUna_White.svg" alt="L'Indovino con Una!" width="200" height="44" className="h-10 w-auto" />
       <span className="flex-1" />
       {snap?.mode === 'online' && snap.code && snap.phase !== 'lobby' && (
-        <span className="rounded-full bg-surface px-4 py-1 text-lg font-bold tracking-widest">
-          {location.host}/party · <span className="text-brand-light">{snap.code}</span>
+        <span className="ind-tag ind-tag--viola text-[0.8rem]!">
+          {location.host}/party · <span className="text-acqua">{snap.code}</span>
         </span>
       )}
       {children}

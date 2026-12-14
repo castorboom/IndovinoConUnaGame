@@ -121,3 +121,9 @@ export const CastIcon = (p: P) => (
     <line x1="2" y1="20" x2="2.01" y2="20" />
   </Icon>
 );
+
+export const CheckIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </Icon>
+);

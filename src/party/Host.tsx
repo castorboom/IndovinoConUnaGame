@@ -25,7 +25,7 @@ function Setup({ uid, onStart }: { uid: string | null; onStart: (session: Sessio
   const usesTags = tagIndex.tags.length > 0;
   const allowed = allowedRounds(tagIndex, tags);
   const effectiveRounds = allowed.includes(rounds) ? rounds : (allowed[allowed.length - 1] ?? ROUND_CHOICES[0]);
-  const canStart = tagsReady && (!usesTags || (tags.length > 0 && allowed.length > 0));
+  const canStart = tagsReady && allowed.length > 0;
   const remember = () => usesTags && saveLastTags(tags);
 
   const createOnline = async () => {
@@ -59,17 +59,19 @@ function Setup({ uid, onStart }: { uid: string | null; onStart: (session: Sessio
             aria-pressed={n === effectiveRounds}
             disabled={usesTags && !allowed.includes(n)}
             onClick={() => setRounds(n)}
-            className={`h-16 w-16 cursor-pointer rounded-2xl text-2xl font-black disabled:cursor-not-allowed disabled:opacity-35 ${n === effectiveRounds ? 'bg-brand ring-2 ring-white' : 'bg-surface'}`}
+            className={`h-16 w-16 cursor-pointer rounded-2xl text-2xl font-black disabled:cursor-not-allowed disabled:opacity-35 ${n === effectiveRounds ? 'bg-acqua text-on-acqua ring-2 ring-ink' : 'bg-surface'}`}
           >
             {n}
           </button>
         ))}
       </div>
-      {usesTags && tags.length > 0 && allowed.length < ROUND_CHOICES.length && (
-        <p className="mt-3 text-center text-sm text-amber-400">
-          {allowed.length
-            ? `Con questi tag ci sono ${tagIndex.count(tags)} brani: al massimo ${allowed[allowed.length - 1]} canzoni per partita.`
-            : `Con questi tag ci sono solo ${tagIndex.count(tags)} brani: aggiungi altri tag.`}
+      {usesTags && allowed.length < ROUND_CHOICES.length && (
+        <p className="mt-3 text-center text-sm text-corallo">
+          {tags.length
+            ? allowed.length
+              ? `Con questi album ci sono ${tagIndex.count(tags)} brani: al massimo ${allowed[allowed.length - 1]} canzoni per partita.`
+              : `Con questi tag ci sono solo ${tagIndex.count(tags)} brani: aggiungi altri album.`
+            : `Nel catalogo ci sono ${tagIndex.total} brani: al massimo ${allowed[allowed.length - 1] ?? 0} canzoni per partita.`}
         </p>
       )}
     </fieldset>
@@ -87,7 +89,7 @@ function Setup({ uid, onStart }: { uid: string | null; onStart: (session: Sessio
             type="button"
             disabled={!uid}
             onClick={() => setMode('online')}
-            className="flex cursor-pointer items-center gap-4 rounded-2xl bg-brand p-5 text-left transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex cursor-pointer items-center gap-4 rounded-xl bg-viola-soft p-5 text-left shadow-card ring-2 ring-viola transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
             autoFocus
           >
             <PhoneIcon width="44" height="44" className="flex-none" />
@@ -101,7 +103,7 @@ function Setup({ uid, onStart }: { uid: string | null; onStart: (session: Sessio
           <button
             type="button"
             onClick={() => setMode('offline')}
-            className="flex cursor-pointer items-center gap-4 rounded-2xl bg-surface p-5 text-left ring-1 ring-mg transition hover:brightness-125"
+            className="flex cursor-pointer items-center gap-4 rounded-2xl bg-surface p-5 text-left ring-1 ring-edge-strong transition hover:brightness-125"
           >
             <UsersIcon width="44" height="44" className="flex-none" />
             <span>
@@ -139,7 +141,7 @@ function Setup({ uid, onStart }: { uid: string | null; onStart: (session: Sessio
               placeholder="Il tuo nome, se vuoi rispondere da qui"
               aria-label="Il tuo nome, se giochi anche tu"
               autoComplete="nickname"
-              className="rounded-xl border border-mg bg-surface px-4 py-3 text-lg"
+              className="rounded-xl border border-edge-strong bg-surface px-4 py-3 text-lg"
             />
           </label>
         ) : (

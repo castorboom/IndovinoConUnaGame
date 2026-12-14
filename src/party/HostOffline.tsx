@@ -111,7 +111,7 @@ export function PlayerEditor({ players, onChange }: { players: OfflinePlayer[]; 
           placeholder="Nome del giocatore o della squadra"
           aria-label="Nome del giocatore o della squadra"
           autoComplete="off"
-          className="min-w-0 flex-1 rounded-xl border border-mg bg-surface px-4 py-3 text-lg"
+          className="min-w-0 flex-1 rounded-xl border border-edge-strong bg-surface px-4 py-3 text-lg"
         />
         <button type="submit" className="btn btn-muted" disabled={!clean || players.length >= MAX_OFFLINE_PLAYERS}>
           Aggiungi
@@ -304,12 +304,12 @@ export default function HostOffline({ initial, onExit }: { initial: OfflineSave;
 
       {(save.phase === 'question' || save.phase === 'reveal') && track && (
         <section className="space-y-5">
-          <h2 className="text-2xl font-extrabold">
-            Canzone {save.index + 1} <span className="text-line">di {save.total}</span>
+          <h2 className="label-caps text-line uppercase">
+            Round {save.index + 1} / {save.total}
           </h2>
 
-          <div className="rounded-2xl bg-surface p-4" data-testid="answer">
-            <p className="text-xs font-semibold tracking-widest text-line uppercase">Risposta esatta</p>
+          <div className="rounded-lg border-2 border-dashed border-edge-strong bg-sunken p-4" data-testid="answer">
+            <p className="label-caps text-line uppercase">Risposta esatta · nascosta al pubblico</p>
             {showAnswer || save.phase === 'reveal' ? (
               <div className="mt-1 flex items-center gap-3">
                 {track.artwork && <img src={track.artwork} alt="" width="64" height="64" referrerPolicy="no-referrer" className="h-16 w-16 rounded-lg" />}
@@ -325,7 +325,7 @@ export default function HostOffline({ initial, onExit }: { initial: OfflineSave;
               </div>
             ) : (
               <button type="button" className="btn btn-muted mt-2 w-full" onClick={() => setShowAnswer(true)}>
-                👁 Mostra la risposta
+                Mostra la risposta
               </button>
             )}
           </div>
@@ -409,7 +409,7 @@ export default function HostOffline({ initial, onExit }: { initial: OfflineSave;
 
       {save.phase === 'final' && (
         <section className="space-y-5">
-          <h2 className="text-center text-3xl font-black">🏆 Classifica finale</h2>
+          <h2 className="ind-anim-stamp text-center text-3xl font-extrabold">Classifica finale</h2>
           <Leaderboard rows={rows} showDelta={false} limit={MAX_OFFLINE_PLAYERS} />
           <RematchTags index={tagIndex} selected={nextTags} onChange={setNextTags} />
           <fieldset className="flex items-center justify-center gap-2">
@@ -422,13 +422,13 @@ export default function HostOffline({ initial, onExit }: { initial: OfflineSave;
                 aria-label={`${n} canzoni`}
                 disabled={!nextAllowed.includes(n)}
                 onClick={() => setRounds(n)}
-                className={`h-12 w-12 cursor-pointer rounded-xl font-black disabled:cursor-not-allowed disabled:opacity-35 ${n === rounds ? 'bg-brand ring-2 ring-white' : 'bg-surface'}`}
+                className={`h-12 w-12 cursor-pointer rounded-xl font-black disabled:cursor-not-allowed disabled:opacity-35 ${n === rounds ? 'bg-acqua text-on-acqua ring-2 ring-ink' : 'bg-surface'}`}
               >
                 {n}
               </button>
             ))}
           </fieldset>
-          <button type="button" className={big} onClick={again} disabled={tagIndex.tags.length > 0 && (!nextTags.length || !nextAllowed.length)}>
+          <button type="button" className={big} onClick={again} disabled={tagIndex.tags.length > 0 && !nextAllowed.length}>
             Gioca ancora
           </button>
           <button type="button" className="btn btn-muted w-full" onClick={close}>

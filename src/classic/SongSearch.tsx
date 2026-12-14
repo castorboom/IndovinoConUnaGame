@@ -79,7 +79,7 @@ export function SongSearch({ onSelect }: { onSelect: (track: Track | null) => vo
         <ul
           id={listId}
           role="listbox"
-          className="absolute bottom-full z-20 mb-1 max-h-56 w-full overflow-auto rounded border border-mg bg-surface shadow-xl"
+          className="absolute bottom-full z-20 mb-1 max-h-56 w-full overflow-auto rounded border border-edge-strong bg-surface shadow-xl"
         >
           {options.map((track, i) => (
             <li
@@ -87,7 +87,7 @@ export function SongSearch({ onSelect }: { onSelect: (track: Track | null) => vo
               id={`${listId}-${i}`}
               role="option"
               aria-selected={i === active}
-              className={`cursor-pointer px-3 py-2 text-sm ${i === active ? 'bg-brand text-white' : ''}`}
+              className={`cursor-pointer px-3 py-2 text-sm ${i === active ? 'bg-acqua text-on-acqua' : ''}`}
               onMouseEnter={() => setActive(i)}
               onMouseDown={(e) => {
                 e.preventDefault();
@@ -115,7 +115,7 @@ export function SongSearch({ onSelect }: { onSelect: (track: Track | null) => vo
         autoComplete="off"
         enterKeyHint="search"
         placeholder="Inserisci il titolo della canzone"
-        className="w-full rounded border border-mg bg-white px-3 py-2.5 text-black placeholder:text-neutral-500"
+        className="w-full rounded border border-edge-strong bg-sunken px-3 py-2.5 text-ink placeholder:text-faint"
         value={text}
         maxLength={80}
         onChange={(e) => {
