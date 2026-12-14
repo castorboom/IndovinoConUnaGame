@@ -66,6 +66,32 @@ describe('buildRounds', () => {
       expect(r.options[r.correct]).toBe(`${r.track.artist} – ${r.track.title}`);
     }
   });
+  it('usa come alternative gli altri titoli dello stesso artista, se ce ne sono abbastanza', () => {
+    for (const r of buildRounds(pools, 10, seeded('stesso-artista'))) {
+      for (const o of r.options) expect(o.startsWith(`${r.track.artist} –`)).toBe(true);
+    }
+  });
+  it('prende i titoli dello stesso artista anche fuori dai brani in gioco', () => {
+    const theme = [[track(1, 'Vasco Rossi', 'Albachiara')]];
+    const extra = [
+      track(2, 'Vasco Rossi', 'Sally'),
+      track(3, 'Vasco Rossi', 'Vita spericolata'),
+      track(4, 'Vasco Rossi', 'Senza parole'),
+      track(5, 'Ligabue', 'Certe notti'),
+      track(6, 'Nek', 'Laura non c’è'),
+    ];
+    for (let i = 0; i < 20; i++) {
+      const [round] = buildRounds(theme, 1, Math.random, extra);
+      expect(round?.options.every((o) => o.startsWith('Vasco Rossi –'))).toBe(true);
+    }
+  });
+  it('se l’artista ha pochi titoli completa con altri artisti', () => {
+    const [round] = buildRounds([[track(1, 'Elisa', 'Luce'), track(2, 'Elisa', 'Gli ostacoli del cuore')]], 1, seeded('pochi'), [
+      track(3, 'Nek', 'Laura non c’è'),
+      track(4, 'Arisa', 'Sincerità'),
+    ]);
+    expect(round?.options.filter((o) => o.startsWith('Elisa –'))).toHaveLength(2);
+  });
   it('fallisce se non ci sono abbastanza brani', () => {
     expect(() => buildRounds([[track(1, 'A', 'x')]], 5)).toThrow();
   });

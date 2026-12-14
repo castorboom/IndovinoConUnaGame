@@ -117,10 +117,13 @@ export function ranking(players: Record<string, Player>, scores: Record<string, 
 }
 
 /**
- * Costruisce i round: una canzone da indovinare e tre alternative plausibili
- * (una dello stesso artista quando possibile, le altre di artisti diversi e,
- * se l'anno è noto, dello stesso periodo). `extra` allarga la scelta delle
- * alternative oltre ai brani in gioco (es. tutto il catalogo per un tema piccolo).
+ * Costruisce i round: una canzone da indovinare e tre alternative plausibili.
+ * Per rendere il gioco più difficile le alternative sono prima di tutto altri
+ * titoli dello stesso artista, presi da tutto il catalogo: così bisogna
+ * riconoscere il titolo giusto, non solo la voce. Se l'artista non ne ha
+ * abbastanza si completano con artisti diversi e, se l'anno è noto, dello
+ * stesso periodo. `extra` allarga la scelta delle alternative oltre ai brani
+ * in gioco (es. tutto il catalogo per un tema piccolo).
  */
 export function buildRounds(pools: readonly Track[][], total: number, rnd: Rng = Math.random, extra: readonly Track[] = []): Round[] {
   const usable = pools.filter((p) => p.length > 0);
@@ -147,10 +150,13 @@ export function buildRounds(pools: readonly Track[][], total: number, rnd: Rng =
         decoys.push(t);
       }
     };
-    // Una sola alternativa dello stesso artista: le altre sono di artisti diversi.
-    const others = all.filter((t) => !pool.includes(t) && primaryArtist(t.artist) !== primaryArtist(track.artist));
+    // Prima gli altri titoli dello stesso artista (anche fuori dai tag scelti),
+    // poi artisti diversi: dello stesso periodo se l'anno è noto.
+    const artist = primaryArtist(track.artist);
+    const sameArtist = all.filter((t) => primaryArtist(t.artist) === artist);
+    const others = all.filter((t) => !pool.includes(t) && primaryArtist(t.artist) !== artist);
     const near = (t: Track) => track.year !== undefined && t.year !== undefined && Math.abs(t.year - track.year) <= 5;
-    add(pool, 1);
+    add([...pool, ...sameArtist], 3);
     add(others.filter(near), 3);
     add(others, 3);
     add(all, 3);
