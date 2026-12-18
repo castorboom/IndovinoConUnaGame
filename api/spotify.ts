@@ -121,6 +121,9 @@ export function playlistId(value: string): string | null {
   return m?.[1] ?? null;
 }
 
+/** Gli id delle playlist create da Spotify iniziano così: l'API risponde 404 anche se sono pubbliche. */
+export const isEditorialId = (id: string) => id.startsWith('37i9dQ');
+
 const PAGE_SIZE = 100;
 
 export interface PlaylistPage {
@@ -202,7 +205,7 @@ export async function GET(request: Request): Promise<Response> {
         name?: unknown;
         owner?: { id?: unknown; display_name?: unknown };
       } | null;
-      if (!body) return json({ error: 'not-found' }, 404);
+      if (!body) return json({ error: isEditorialId(id) ? 'editorial' : 'not-found' }, 404);
       // Le playlist di Spotify hanno i dettagli ma non i brani.
       if (body.owner?.id === 'spotify') return json({ error: 'editorial' }, 404);
       const text = (v: unknown) => (typeof v === 'string' ? v : '');

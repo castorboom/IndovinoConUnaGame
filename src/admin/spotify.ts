@@ -30,7 +30,7 @@ export async function spotifyStatus(): Promise<{ configured: boolean; ok: boolea
 const ERRORS: Record<string, string> = {
   'not-found': 'Playlist non trovata: controlla il link e che non sia privata.',
   editorial:
-    'Spotify non dà accesso ai brani di questa playlist (succede con quelle create da Spotify). Aprila nell’app per computer, seleziona tutti i brani (Ctrl+A), copiali (Ctrl+C) e incolla qui i link.',
+    'Questa playlist è creata da Spotify, che non ne rende leggibili i brani anche se è pubblica. Copiala in una tua: ⋯ → Aggiungi ad altra playlist → Nuova playlist, rendila pubblica e incolla quel link. Oppure, dall’app per computer, seleziona i brani (Ctrl+A), copiali (Ctrl+C) e incolla qui i link.',
   'spotify-401': 'Spotify non autorizza la lettura di questa playlist. Incolla i link dei singoli brani.',
   'spotify-403': 'Spotify non autorizza la lettura di questa playlist. Incolla i link dei singoli brani.',
   'not-configured': 'Spotify non è configurato sul server.',

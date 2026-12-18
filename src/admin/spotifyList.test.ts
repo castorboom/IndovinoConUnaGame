@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { playlistId, toPlaylistPage } from '../../api/spotify';
+import { isEditorialId, playlistId, toPlaylistPage } from '../../api/spotify';
 import { searchItunes } from '../lib/catalog';
 import { applyPlan, originalYear, planImport, spotifyRows } from './importCsv';
 import { loadSpotifyList, parseSpotifyLinks, type SpotifyTrack } from './spotify';
@@ -33,6 +33,7 @@ describe('playlist Spotify: server', () => {
     expect(playlistId(`https://open.spotify.com/intl-it/playlist/${P}?si=abc`)).toBe(P);
     expect(playlistId(`spotify:playlist:${P}`)).toBe(P);
     expect(playlistId('https://example.com')).toBeNull();
+    expect([P, T1].map(isEditorialId)).toEqual([true, false]);
   });
 
   it('salta podcast, file locali e brani rimossi, e indica la pagina successiva', () => {
