@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { normalize } from '../lib/text';
 import { autoMap, buildRows, checkMapping, FIELD_LABELS, parseTable, type Field, type Table } from './csv';
-import { applyPlan, LOOKUP_DELAY, planImport, type ImportMode, type PlanAction } from './importCsv';
-import { spotifyClient, spotifyStatus } from './spotify';
+import { applyPlan, LOOKUP_DELAY, planImport, spotifyRows, type ImportMode, type ImportRow, type PlanAction } from './importCsv';
+import { loadSpotifyList, spotifyClient, spotifyStatus, type SpotifyList } from './spotify';
 import { saveArtist, type AdminArtist } from './store';
+import { listNameTag, planHints, SOURCE_LABELS, withTags, type HintSource, type TagHint } from './tagHints';
 
 const FIELDS = Object.keys(FIELD_LABELS) as Field[];
 
@@ -11,16 +12,18 @@ const ACTION_LABEL: Record<PlanAction['kind'], string> = {
   insert: 'Nuovo',
   update: 'Aggiornato',
   'theme-only': 'Già presente',
-  duplicate: 'Doppione nel file',
+  duplicate: 'Doppione nella lista',
   'not-found': 'Non trovato',
 };
+
+const minutes = (rows: number) => Math.round((rows * LOOKUP_DELAY) / 60000);
 
 type Step = 'source' | 'mapping' | 'analysis' | 'done';
 
 /**
- * Import guidato in 4 passi: 1) file o testo incollato, 2) colonne riconosciute
- * in automatico (modificabili), 3) analisi con anteprima e scelta delle righe,
- * 4) scrittura. Nulla viene salvato prima del passo 4.
+ * Import guidato in 4 passi: 1) file, testo incollato o playlist Spotify,
+ * 2) colonne riconosciute in automatico (modificabili) e opzioni, 3) analisi con
+ * anteprima, scelta delle righe e dei tag proposti, 4) scrittura. Nulla viene salvato prima del passo 4.
  */
 export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onImported: (changed: AdminArtist[]) => void }) {
   const [step, setStep] = useState<Step>('source');
@@ -36,6 +39,12 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
   const stop = useRef(false);
   const [spotifyOk, setSpotifyOk] = useState<boolean | null>(null);
   const [useSpotify, setUseSpotify] = useState(true);
+  const [links, setLinks] = useState('');
+  const [list, setList] = useState<SpotifyList | null>(null);
+  const [hints, setHints] = useState<TagHint[][]>([]);
+  /** Tag proposti accettati per tutta la lista, e tolti dalla singola riga ("riga:tag"). */
+  const [accepted, setAccepted] = useState<Set<string>>(new Set());
+  const [dropped, setDropped] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     void spotifyStatus().then((s) => setSpotifyOk(s.ok));
@@ -43,7 +52,10 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
 
   const known = useMemo(() => new Set(artists.map((a) => normalize(a.name))), [artists]);
   const check = checkMapping(mapping);
-  const built = useMemo(() => (table && check.ok ? buildRows(table, mapping) : null), [table, mapping, check.ok]);
+  const built = useMemo<{ rows: ImportRow[]; errors: string[] } | null>(() => {
+    if (list) return { rows: spotifyRows(list.tracks), errors: [] };
+    return table && check.ok ? buildRows(table, mapping) : null;
+  }, [list, table, mapping, check.ok]);
 
   const load = (text: string, name: string) => {
     const t = parseTable(text);
@@ -52,10 +64,27 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
       return;
     }
     setResult(null);
+    setList(null);
     setTable(t);
     setMapping(autoMap(t, known));
     if (!theme) setTheme(name);
     setStep('mapping');
+  };
+
+  const loadList = async () => {
+    setResult(null);
+    setProgress('Leggo la playlist da Spotify…');
+    try {
+      const found = await loadSpotifyList(links, (done, total) => setProgress(`Leggo da Spotify ${done}/${total}…`));
+      if (!found.tracks.length) throw new Error('Nessun brano importabile in questa playlist.');
+      setTable(null);
+      setList(found);
+      if (!theme) setTheme(listNameTag(found.name));
+      setStep('mapping');
+    } catch (err) {
+      setResult(err instanceof Error ? err.message : String(err));
+    }
+    setProgress(null);
   };
 
   const analyse = async () => {
@@ -69,7 +98,7 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
       mode,
       theme.trim(),
       (done, total) => {
-        const left = Math.max(0, Math.round(((total - done) * LOOKUP_DELAY) / 60000));
+        const left = minutes(total - done);
         setProgress(`Analizzo ${done}/${total}${left > 0 ? ` · circa ${left} min (ritmo massimo consentito da iTunes)` : ''}`);
       },
       () => stop.current,
@@ -77,12 +106,19 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
     );
     setProgress(null);
     setPlan(result);
+    const proposed = planHints(result, artists, list?.name || theme);
+    setHints(proposed);
+    // Il genere di iTunes è approssimativo («Pop» quasi ovunque): si accetta a mano.
+    setAccepted(new Set(proposed.flat().filter((h) => h.source !== 'genre').map((h) => h.tag)));
+    setDropped(new Set());
     // Tutte le righe sono selezionate: i brani nuovi entrano comunque «da rivedere».
     setSkip(new Set());
   };
 
+  const tagsFor = (i: number) => (hints[i] ?? []).map((h) => h.tag).filter((tag) => accepted.has(tag) && !dropped.has(`${i}:${tag}`));
+
   const write = async () => {
-    const chosen = plan.filter((_, i) => !skip.has(i));
+    const chosen = plan.map((a, i) => withTags(a, tagsFor(i))).filter((_, i) => !skip.has(i));
     const changed = applyPlan(chosen, artists);
     setProgress(`Salvo ${changed.length} artisti…`);
     const saved: AdminArtist[] = [];
@@ -102,10 +138,30 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
   const reset = () => {
     setStep('source');
     setTable(null);
+    setList(null);
+    setLinks('');
     setPlan([]);
+    setHints([]);
     setPasted('');
     setTheme('');
     setResult(null);
+  };
+
+  const proposals = useMemo(() => {
+    const byTag = new Map<string, { sources: Set<HintSource>; count: number }>();
+    for (const h of hints.flat()) {
+      const entry = byTag.get(h.tag) ?? { sources: new Set<HintSource>(), count: 0 };
+      entry.sources.add(h.source);
+      entry.count++;
+      byTag.set(h.tag, entry);
+    }
+    return [...byTag].sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0], 'it'));
+  }, [hints]);
+
+  const toggle = (set: Set<string>, value: string) => {
+    const next = new Set(set);
+    if (!next.delete(value)) next.add(value);
+    return next;
   };
 
   const counts = plan.reduce<Record<string, number>>((acc, a) => ({ ...acc, [a.kind]: (acc[a.kind] ?? 0) + 1 }), {});
@@ -115,7 +171,7 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
       <ol className="flex flex-wrap gap-2 text-sm">
         {(['source', 'mapping', 'analysis', 'done'] as const).map((s, i) => (
           <li key={s} className={`rounded-full px-3 py-1 ${s === step ? 'bg-acqua text-on-acqua' : 'bg-surface text-line ring-1 ring-edge-strong'}`}>
-            {i + 1}. {{ source: 'Sorgente', mapping: 'Colonne', analysis: 'Anteprima', done: 'Fatto' }[s]}
+            {i + 1}. {{ source: 'Sorgente', mapping: list ? 'Opzioni' : 'Colonne', analysis: 'Anteprima', done: 'Fatto' }[s]}
           </li>
         ))}
       </ol>
@@ -124,6 +180,34 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
 
       {step === 'source' && (
         <section className="grid gap-4 rounded-2xl bg-surface p-5 ring-1 ring-edge-strong">
+          <form
+            className="grid gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void loadList();
+            }}
+          >
+            <label className="grid gap-1">
+              <span className="font-semibold">Playlist di Spotify</span>
+              <span className="text-sm text-line">
+                Incolla il link di una playlist pubblica. Per quelle create da Spotify, che non sono leggibili, apri l'app per computer,
+                seleziona i brani (Ctrl+A), copiali (Ctrl+C) e incolla qui i link.
+              </span>
+              <textarea
+                rows={2}
+                className="rounded-lg bg-bg px-3 py-2 text-sm ring-1 ring-edge-strong"
+                placeholder="https://open.spotify.com/playlist/…"
+                value={links}
+                onChange={(e) => setLinks(e.target.value)}
+              />
+            </label>
+            <button className="btn btn-brand justify-self-start" disabled={!links.trim() || !spotifyOk || Boolean(progress)}>
+              Leggi da Spotify
+            </button>
+            {spotifyOk === false && <p className="text-sm text-corallo">Spotify non è collegato: usa un file o incolla la lista.</p>}
+            {progress && <p aria-live="polite">{progress}</p>}
+          </form>
+          <div className="text-center text-sm text-line">oppure</div>
           <label className="grid gap-1">
             <span className="font-semibold">Carica un file CSV</span>
             <span className="text-sm text-line">
@@ -155,8 +239,19 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
         </section>
       )}
 
-      {step === 'mapping' && table && (
+      {step === 'mapping' && (table || list) && (
         <section className="grid gap-4 rounded-2xl bg-surface p-5 ring-1 ring-edge-strong">
+          {list && (
+            <div>
+              <p className="font-semibold">{list.name || 'Brani incollati da Spotify'}</p>
+              <p className="text-sm text-line">
+                {list.tracks.length} brani{list.owner ? ` · di ${list.owner}` : ''}
+                {list.skipped > 0 && ` · ${list.skipped} elementi saltati (podcast, file locali o brani non disponibili)`}
+              </p>
+            </div>
+          )}
+          {table && (
+            <>
           <p className="text-sm text-line">
             {table.rows.length} righe {table.hasHeader ? 'con intestazione' : 'senza intestazione'}. Ho riconosciuto le colonne in
             automatico: correggi se serve.
@@ -199,6 +294,8 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
               </tbody>
             </table>
           </div>
+            </>
+          )}
 
           <label className="grid gap-1">
             <span className="font-semibold">Tag per tutte le righe (facoltativo)</span>
@@ -222,12 +319,13 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
             <label className="flex gap-2">
               <input type="radio" name="mode" checked={mode === 'upsert'} onChange={() => setMode('upsert')} />
               <span>
-                <strong>UPSERT</strong> — aggiunge i nuovi e aggiorna anno, difficoltà e tag di quelli esistenti con i valori del
-                file (le celle vuote non cancellano nulla).
+                <strong>UPSERT</strong> — aggiunge i nuovi e aggiorna anno, difficoltà e tag di quelli esistenti con i valori
+                della lista e con i tag proposti che confermi (le celle vuote non cancellano nulla).
               </span>
             </label>
           </fieldset>
 
+          {!list && (
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={useSpotify && Boolean(spotifyOk)} disabled={!spotifyOk} onChange={(e) => setUseSpotify(e.target.checked)} />
             <span>
@@ -237,8 +335,9 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
               </span>
             </span>
           </label>
+          )}
 
-          {!check.ok && <p className="text-negative">{check.problem}</p>}
+          {table && !check.ok && <p className="text-negative">{check.problem}</p>}
           {built && built.errors.length > 0 && (
             <details className="text-sm">
               <summary className="cursor-pointer text-corallo">{built.errors.length} avvisi sulle righe</summary>
@@ -254,7 +353,8 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
               Indietro
             </button>
             <button className="btn btn-brand" disabled={!built?.rows.length} onClick={() => void analyse()}>
-              Analizza {built?.rows.length ?? 0} righe
+              Analizza {built?.rows.length ?? 0} {list ? 'brani' : 'righe'}
+              {minutes(built?.rows.length ?? 0) > 0 && ` (fino a ${minutes(built?.rows.length ?? 0)} min)`}
             </button>
           </div>
         </section>
@@ -281,13 +381,38 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
                   </span>
                 ))}
               </div>
+              {proposals.length > 0 && (
+                <section className="grid gap-3 rounded-2xl bg-surface p-5 ring-1 ring-edge-strong">
+                  <div>
+                    <h2 className="font-semibold">Tag proposti</h2>
+                    <p className="text-sm text-line">
+                      Tocca un tag per aggiungerlo o toglierlo da tutta la lista; sui singoli brani lo togli nella tabella. Nel Party un tag si
+                      può scegliere da 4 brani in su.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {proposals.map(([tag, { sources, count }]) => (
+                      <button
+                        key={tag}
+                        aria-pressed={accepted.has(tag)}
+                        title={[...sources].map((s) => SOURCE_LABELS[s]).join(', ')}
+                        className={`rounded-full px-3 py-1 text-sm ${accepted.has(tag) ? 'bg-acqua text-on-acqua' : 'bg-bg text-line ring-1 ring-edge-strong'}`}
+                        onClick={() => setAccepted(toggle(accepted, tag))}
+                      >
+                        {accepted.has(tag) ? '✓ ' : '+ '}
+                        <strong>{tag}</strong> · {count} · {[...sources].map((s) => SOURCE_LABELS[s]).join(', ')}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
               <div className="overflow-x-auto rounded-2xl bg-surface ring-1 ring-edge-strong">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-left text-line">
                       <th className="p-2">Importa</th>
                       <th className="p-2">Riga</th>
-                      <th className="p-2">Nel file</th>
+                      <th className="p-2">Nella lista</th>
                       <th className="p-2">Esito</th>
                       <th className="p-2">Anteprima</th>
                     </tr>
@@ -335,6 +460,27 @@ export function CsvImport({ artists, onImported }: { artists: AdminArtist[]; onI
                                     .join(' · ')}
                                 </span>
                               </>
+                            )}
+                            {(a.kind === 'insert' || a.kind === 'update') && (
+                              <span className="mt-1 flex flex-wrap gap-1 text-xs">
+                                {(a.kind === 'insert' ? a.track : a.after).tags.map((tag) => (
+                                  <span key={tag} className="rounded-full bg-bg px-2 py-0.5 text-line">
+                                    {tag}
+                                  </span>
+                                ))}
+                                {tagsFor(i).map((tag) => (
+                                  <span key={tag} className="rounded-full bg-brand/30 px-2 py-0.5">
+                                    {tag}
+                                    <button
+                                      className="ml-1"
+                                      aria-label={`Togli il tag ${tag} da ${a.row.title}`}
+                                      onClick={() => setDropped(toggle(dropped, `${i}:${tag}`))}
+                                    >
+                                      ×
+                                    </button>
+                                  </span>
+                                ))}
+                              </span>
                             )}
                             {a.kind === 'not-found' && <span className="ml-2 text-xs text-line">{a.reason}</span>}
                           </td>

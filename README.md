@@ -74,6 +74,9 @@ finisce nel bundle del browser, quindi lì non vanno mai messi segreti.
   il gioco lo legge via REST e lo tiene in cache (`src/lib/published.ts`). Se non c'è un catalogo pubblicato,
   `src/lib/catalog.ts` usa come riserva l'[iTunes Search API](https://performance-partners.apple.com/search-api),
   pubblica e senza chiavi, che fornisce anteprime da 30 secondi.
+- **Import nel backoffice** – da CSV, testo incollato o link di una playlist Spotify (`api/spotify.ts`, credenziali solo sul
+  server). Le playlist create da Spotify non sono leggibili via API: si incollano i link dei brani. `src/admin/tagHints.ts`
+  propone i tag (nome della lista, decennio, artista, genere), da confermare prima di salvare.
 - **Party** – la Regia è l'unica autorità: playlist, risposte esatte e punteggi restano sul dispositivo dell'host.
   Online usa Firebase Realtime Database + accesso anonimo; in presenza Firebase serve solo se si collega uno Schermo
   con il codice. La Regia invia allo Schermo un'istantanea di ciò che il pubblico può vedere (`src/party/screenLink.ts`)

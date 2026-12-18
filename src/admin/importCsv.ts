@@ -4,6 +4,29 @@ import { artistId, type CsvRow } from './csv';
 import type { SpotifyClient, SpotifyTrack } from './spotify';
 import type { AdminArtist, AdminTrack, MatchQuality } from './store';
 
+/** Riga da importare: da un file, o già identificata quando arriva da una playlist Spotify. */
+export type ImportRow = CsvRow & { identified?: SpotifyTrack };
+
+/** I brani di una playlist Spotify come righe da importare. */
+export function spotifyRows(tracks: SpotifyTrack[]): ImportRow[] {
+  return tracks.map((t, i) => ({
+    line: i + 1,
+    artist: spotifyArtist(t),
+    title: t.name,
+    year: undefined,
+    difficulty: undefined,
+    tags: [],
+    spotify: t.url,
+    identified: t,
+  }));
+}
+
+/** L'anno più vecchio fra Spotify e iTunes: ristampe e raccolte portano sempre una data successiva. */
+export function originalYear(...years: (number | null | undefined)[]): number | undefined {
+  const known = years.filter((y): y is number => typeof y === 'number' && y >= 1900);
+  return known.length ? Math.min(...known) : undefined;
+}
+
 /**
  * INSERT: aggiunge solo i brani nuovi; quelli già in catalogo non si toccano
  *         (ricevono solo il tag della lista, se indicato).
@@ -13,7 +36,7 @@ import type { AdminArtist, AdminTrack, MatchQuality } from './store';
 export type ImportMode = 'insert' | 'upsert';
 
 export type PlanAction =
-  | { kind: 'insert'; row: CsvRow; track: AdminTrack; artistId: string; artistName: string }
+  | { kind: 'insert'; row: CsvRow; track: AdminTrack; artistId: string; artistName: string; genre?: string | undefined }
   | { kind: 'update'; row: CsvRow; artistId: string; trackId: number; before: AdminTrack; after: AdminTrack }
   | { kind: 'theme-only'; row: CsvRow; artistId: string; trackId: number; after: AdminTrack }
   | { kind: 'duplicate'; row: CsvRow }
@@ -117,7 +140,7 @@ function withRow(track: AdminTrack, row: CsvRow, theme: string, overwrite: boole
  * e si applica con applyPlan.
  */
 export async function planImport(
-  rows: CsvRow[],
+  rows: ImportRow[],
   artists: AdminArtist[],
   mode: ImportMode,
   theme: string,
@@ -153,8 +176,8 @@ export async function planImport(
     }
 
     // 1) Spotify identifica il brano (dal link del file o cercando artista e titolo).
-    let sp: SpotifyTrack | null = null;
-    if (spotify) {
+    let sp: SpotifyTrack | null = row.identified ?? null;
+    if (spotify && !sp) {
       try {
         if (row.spotify) sp = await spotify.track(row.spotify);
         sp ??= bestSpotify(row, await spotify.search(row.artist, baseTitle(row.title)));
@@ -193,7 +216,7 @@ export async function planImport(
       );
       continue;
     }
-    const { durationMs: _duration, ...preview } = best.track;
+    const { durationMs: _duration, genre, releaseYear, ...preview } = best.track;
     void _duration;
     const base: AdminTrack = {
       ...preview,
@@ -201,14 +224,14 @@ export async function planImport(
       tags: [],
       themes: [],
       match: best.match,
-      year: sp?.year ?? undefined,
+      year: originalYear(sp?.year, best.match === 'exact' ? releaseYear : undefined),
       difficulty: difficultyFromPopularity(sp?.popularity ?? null),
       isrc: sp?.isrc ?? undefined,
       spotifyId: sp?.id,
       popularity: sp?.popularity ?? undefined,
     };
     const track = withRow(base, row, theme, true);
-    plan.push({ kind: 'insert', row, track, artistId: artistId(row.artist), artistName: row.artist });
+    plan.push({ kind: 'insert', row, track, artistId: artistId(row.artist), artistName: row.artist, genre });
   }
   onProgress(rows.length, rows.length);
   return plan;
