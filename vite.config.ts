@@ -110,6 +110,10 @@ export default defineConfig(({ mode }) => {
           // Il backoffice non va precaricato sui dispositivi dei giocatori.
           globIgnores: ['**/Admin-*.js'],
           cleanupOutdatedCaches: true,
+          // Senza questi la versione nuova resta «in attesa» finché non si chiudono tutte le schede:
+          // sulle TV, dove il browser resta aperto, ricaricare la pagina mostrava sempre la vecchia.
+          skipWaiting: true,
+          clientsClaim: true,
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/[a-z0-9-]+\.mzstatic\.com\/.*/i,
