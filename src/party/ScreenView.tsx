@@ -10,8 +10,15 @@ import { Equalizer } from './ui';
 function useTvScale(): void {
   useEffect(() => {
     const root = document.documentElement;
-    root.style.fontSize = 'clamp(16px, 2.1vmin, 44px)';
+    // Molti browser TV si dichiarano 960×540: lì il minimo di 16px, pensato per i telefoni, ingrandiva tutto del 40%.
+    const smallTv = matchMedia('(min-width: 900px) and (max-height: 620px)');
+    const apply = () => {
+      root.style.fontSize = `clamp(${smallTv.matches ? 10 : 16}px, 2.1vmin, 44px)`;
+    };
+    apply();
+    smallTv.addEventListener('change', apply);
     return () => {
+      smallTv.removeEventListener('change', apply);
       root.style.fontSize = '';
     };
   }, []);
@@ -63,7 +70,7 @@ function Options({
   };
   return (
     // Sempre 2×2: su TV le 4 risposte devono stare tutte nello schermo.
-    <ul key={dealKey} className="grid grid-cols-2 gap-[1.5vmin]">
+    <ul key={dealKey} className={`grid grid-cols-2 gap-[1.5vmin] ${correct === undefined ? '' : 'tv-results'}`}>
       {options.map((label, i) => (
         <li key={i} className="flex">
           <AnswerCard
