@@ -116,7 +116,7 @@ function StepBar({ step, elapsed }: { step: number; elapsed: number }) {
           const fill = open ? Math.min(Math.max((elapsed - from) / (s - from), 0), 1) : 0;
           return (
             <span key={s} className={`ind-snip__seg h-[0.8rem]! ${open ? 'ind-snip__seg--open' : ''}`}>
-              <span className="absolute inset-0 origin-left bg-acqua" style={{ transform: `scaleX(${fill})` }} />
+              <span className="absolute inset-0 origin-left bg-acqua will-change-transform" style={{ transform: `scaleX(${fill})` }} />
             </span>
           );
         })}
