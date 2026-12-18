@@ -9,6 +9,9 @@ export interface Track {
   url: string;
   /** Durata del brano intero (solo dai risultati iTunes, per gli abbinamenti). */
   durationMs?: number;
+  /** Genere e anno secondo iTunes (solo dai risultati di ricerca, per il backoffice). */
+  genre?: string;
+  releaseYear?: number;
   /** Anno di uscita, quando il catalogo pubblicato lo conosce. */
   year?: number;
 }

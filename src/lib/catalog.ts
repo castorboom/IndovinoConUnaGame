@@ -46,6 +46,7 @@ export function parseTrack(raw: unknown): Track | null {
   const previewUrl = httpsUrl(raw.previewUrl, ['apple.com', 'mzstatic.com']);
   if (!previewUrl) return null;
   const artwork = httpsUrl(raw.artworkUrl100, ['mzstatic.com']) ?? '';
+  const releaseYear = typeof raw.releaseDate === 'string' ? Number(raw.releaseDate.slice(0, 4)) : 0;
   return {
     id: trackId,
     title: trackName.trim(),
@@ -54,6 +55,8 @@ export function parseTrack(raw: unknown): Track | null {
     artwork: artwork.replace(/\/\d+x\d+bb\./, '/600x600bb.'),
     url: httpsUrl(raw.trackViewUrl, ['apple.com']) ?? '',
     ...(typeof raw.trackTimeMillis === 'number' ? { durationMs: raw.trackTimeMillis } : {}),
+    ...(typeof raw.primaryGenreName === 'string' ? { genre: raw.primaryGenreName.slice(0, 60) } : {}),
+    ...(releaseYear >= 1900 ? { releaseYear } : {}),
   };
 }
 

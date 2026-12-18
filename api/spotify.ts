@@ -9,6 +9,9 @@ import { createRemoteJWKSet, jwtVerify } from 'jose';
  *   GET /api/spotify?op=status                        → { configured, ok } (senza accesso)
  *   GET /api/spotify?op=search&artist=…&title=…       → { tracks: SpotifyTrack[] }
  *   GET /api/spotify?op=track&id=<id o link>          → { track: SpotifyTrack | null }
+ *   GET /api/spotify?op=tracks&ids=<id,id,…>          → { tracks: SpotifyTrack[] } (al massimo 50)
+ *   GET /api/spotify?op=playlist&id=<id o link>       → { playlist: { id, name, owner } }
+ *   GET /api/spotify?op=playlist-items&id=…&offset=…  → { tracks, skipped, total, next }
  */
 
 const PROJECT_ID = process.env.FIREBASE_PROJECT_ID ?? 'headrdleitalialoris';
@@ -112,6 +115,38 @@ export function trackId(value: string): string | null {
   return m?.[1] ?? null;
 }
 
+/** Accetta un id, un link open.spotify.com/playlist/… o un URI spotify:playlist:… */
+export function playlistId(value: string): string | null {
+  const m = /(?:playlist[/:])([A-Za-z0-9]{22})/.exec(value) ?? /^([A-Za-z0-9]{22})$/.exec(value.trim());
+  return m?.[1] ?? null;
+}
+
+const PAGE_SIZE = 100;
+
+export interface PlaylistPage {
+  tracks: SpotifyTrack[];
+  /** Elementi senza un brano utilizzabile: podcast, file locali, brani rimossi. */
+  skipped: number;
+  total: number;
+  /** Da dove riprendere, o null all'ultima pagina. */
+  next: number | null;
+}
+
+/** Una pagina di GET /playlists/{id}/items. */
+export function toPlaylistPage(raw: unknown, offset: number): PlaylistPage {
+  const body = raw as { items?: unknown[]; total?: unknown } | null;
+  const items = Array.isArray(body?.items) ? body.items : [];
+  const tracks: SpotifyTrack[] = [];
+  for (const entry of items) {
+    const { item, is_local: local } = (entry ?? {}) as { item?: { type?: unknown } | null; is_local?: unknown };
+    const track = local === true || item?.type === 'episode' ? null : toTrack(item);
+    if (track?.artists.length) tracks.push(track);
+  }
+  const total = typeof body?.total === 'number' ? body.total : offset + items.length;
+  const end = offset + items.length;
+  return { tracks, skipped: items.length - tracks.length, total, next: items.length && end < total ? end : null };
+}
+
 const clean = (v: string | null) => (v ?? '').replace(/["\n\r]/g, ' ').trim().slice(0, 100);
 
 export async function GET(request: Request): Promise<Response> {
@@ -151,6 +186,36 @@ export async function GET(request: Request): Promise<Response> {
       const id = trackId(url.searchParams.get('id') ?? '');
       if (!id) return json({ error: 'id' }, 400);
       return json({ track: toTrack(await spotify(`/tracks/${id}?market=${MARKET}`)) });
+    }
+
+    if (op === 'tracks') {
+      const ids = (url.searchParams.get('ids') ?? '').split(',');
+      if (ids.length > 50 || !ids.every((id) => /^[A-Za-z0-9]{22}$/.test(id))) return json({ error: 'ids' }, 400);
+      const body = (await spotify(`/tracks?market=${MARKET}&ids=${ids.join(',')}`)) as { tracks?: unknown[] } | null;
+      return json({ tracks: (body?.tracks ?? []).map(toTrack).filter((t): t is SpotifyTrack => t !== null) });
+    }
+
+    if (op === 'playlist') {
+      const id = playlistId(url.searchParams.get('id') ?? '');
+      if (!id) return json({ error: 'id' }, 400);
+      const body = (await spotify(`/playlists/${id}?fields=name,owner(id,display_name)`)) as {
+        name?: unknown;
+        owner?: { id?: unknown; display_name?: unknown };
+      } | null;
+      if (!body) return json({ error: 'not-found' }, 404);
+      // Le playlist di Spotify hanno i dettagli ma non i brani.
+      if (body.owner?.id === 'spotify') return json({ error: 'editorial' }, 404);
+      const text = (v: unknown) => (typeof v === 'string' ? v : '');
+      return json({ playlist: { id, name: text(body.name), owner: text(body.owner?.display_name) } });
+    }
+
+    if (op === 'playlist-items') {
+      const id = playlistId(url.searchParams.get('id') ?? '');
+      const offset = Number(url.searchParams.get('offset') ?? 0);
+      if (!id || !Number.isInteger(offset) || offset < 0) return json({ error: 'id' }, 400);
+      const body = await spotify(`/playlists/${id}/items?market=${MARKET}&limit=${PAGE_SIZE}&offset=${offset}`);
+      if (!body) return json({ error: 'editorial' }, 404);
+      return json(toPlaylistPage(body, offset));
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : 'error';

@@ -347,7 +347,7 @@ export default function HostOffline({ initial, onExit }: { initial: OfflineSave;
                   </button>
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-mg" aria-hidden="true">
-                  <div className="h-full bg-brand-light" style={{ width: `${Math.min(elapsed / seconds, 1) * 100}%` }} />
+                  <div className="h-full origin-left bg-brand-light will-change-transform" style={{ transform: `scaleX(${Math.min(elapsed / seconds, 1)})` }} />
                 </div>
                 <p className="text-center text-sm text-line">
                   Ascolto {save.step + 1} di {STEPS.length} · chi indovina ora guadagna <b className="text-fg">{stepPoints(save.step)}</b>{' '}

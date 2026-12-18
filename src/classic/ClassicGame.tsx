@@ -107,7 +107,7 @@ function Progress({ position, step }: { position: number; step: number }) {
     <div className="border-t border-edge-strong">
       <div className="relative mx-auto h-3 max-w-screen-sm overflow-hidden" aria-hidden="true">
         <div className="absolute h-full bg-mg" style={{ width: `${(unlocked / SONG_LENGTH) * 100}%` }} />
-        <div className="absolute h-full bg-positive" style={{ width: `${(Math.min(position, unlocked) / SONG_LENGTH) * 100}%` }} />
+        <div className="absolute h-full w-full origin-left bg-positive will-change-transform" style={{ transform: `scaleX(${Math.min(position, unlocked) / SONG_LENGTH})` }} />
         {BREAKS.map((b, i) => (
           <div
             key={b}
