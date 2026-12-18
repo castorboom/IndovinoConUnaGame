@@ -145,16 +145,37 @@ h2 {
   font-size: 1.25rem;
 }
 .tv-stage .ind-ans__title {
-  font-size: 1.6rem;
+  font-size: 1.2rem;
   line-height: 1.2;
 }
 .tv-stage .ind-ans__artist {
-  font-size: 1.15rem;
+  font-size: 0.95rem;
   line-height: 1.3;
 }
 .tv-stage .ind-ans__badge {
   font-size: 0.85rem;
   padding: 0.4rem 0.7rem;
+}
+/* Risultati: il titolo giusto è già grande accanto alla copertina, le 4 risposte sono un promemoria. */
+.tv-stage .tv-results .ind-ans {
+  min-height: 2.8rem;
+  padding: 0.45rem 0.7rem;
+  gap: 0.6rem;
+}
+.tv-stage .tv-results .ind-ans__letter {
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: 0.75rem;
+}
+.tv-stage .tv-results .ind-ans__title {
+  font-size: 0.8rem;
+}
+.tv-stage .tv-results .ind-ans__artist {
+  font-size: 0.65rem;
+}
+.tv-stage .tv-results .ind-ans__badge {
+  font-size: 0.6rem;
+  padding: 0.25rem 0.45rem;
 }
 .tv-stage .ind-lb__row {
   min-height: 3.4rem;
