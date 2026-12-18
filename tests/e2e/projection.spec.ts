@@ -43,6 +43,9 @@ test('online: l’host gioca anche lui e lo Schermo si proietta (seconda finestr
   await host.getByRole('button', { name: 'Proietta sulla TV' }).click();
   await host.getByRole('checkbox').check();
   await host.getByRole('button', { name: 'Chiudi', exact: true }).click();
+  // Una Regia muta deve dire perché, e permettere di tornare indietro.
+  await expect(host.getByText("L'audio esce dallo Schermo")).toBeVisible();
+  await expect(host.getByRole('button', { name: 'Fallo uscire da qui' })).toBeVisible();
 
   const start = host.getByRole('button', { name: 'Inizia la partita' });
   await expect(start).toBeEnabled({ timeout: 20_000 });

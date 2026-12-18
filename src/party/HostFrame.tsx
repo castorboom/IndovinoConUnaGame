@@ -164,6 +164,17 @@ export function HostFrame({
           <CloseIcon />
         </button>
       </ScreenHeader>
+      {/* La scelta resta memorizzata: senza avviso una Regia muta sembra un guasto. */}
+      {projector.screenAudio && (
+        <div className="mb-4">
+          <Notice>
+            L'audio esce dallo Schermo, non da questo dispositivo.{' '}
+            <button type="button" className="underline" onClick={() => projector.setScreenAudio(false)}>
+              Fallo uscire da qui
+            </button>
+          </Notice>
+        </div>
+      )}
       {children}
       {open && <Projector {...projector} onClose={() => setOpen(false)} />}
     </div>
