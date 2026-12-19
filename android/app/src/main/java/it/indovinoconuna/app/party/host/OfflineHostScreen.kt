@@ -85,6 +85,7 @@ internal fun OfflineHostScreen(host: OfflineHost, tags: StateFlow<TagIndex?>) {
 
     val tv = LocalWindow.current.isTv
     val focus = Triple(phase, save.index, nudge)
+    KeepAudioOnTv(ui.screenAudio) { host.setScreenAudio(false) }
     val issue = hostIssue(
         ui.playlist,
         if (lost) LOST else null,

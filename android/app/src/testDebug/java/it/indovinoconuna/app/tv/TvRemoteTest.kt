@@ -75,6 +75,27 @@ class TvRemoteTest : TvTest() {
     }
 
     @Test
+    fun `un numero di canzoni a piacere col telecomando`() {
+        host()
+        assertFocus("Online")
+        ok()
+        repeat(6) { if (focused()?.endsWith("canzoni") != true) press(KEYCODE_DPAD_UP) }
+        assertFocus("10 canzoni")
+        press(KEYCODE_DPAD_RIGHT, 3)
+        assertFocus("Altro numero di canzoni")
+        ok()
+        assertFocus("+1")
+        ok(2)
+        press(KEYCODE_DPAD_RIGHT)
+        assertFocus("+5")
+        ok()
+        press(KEYCODE_DPAD_DOWN)
+        assertFocus("Fatto")
+        ok()
+        assertFocus("Altro numero: 17 canzoni")
+    }
+
+    @Test
     fun `una partita online intera col telecomando`() {
         graph.online(Phase.Lobby, 3)
         host()

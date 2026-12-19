@@ -50,7 +50,7 @@ class DefaultCatalogRepository(
         }
         // Come sul sito: se i tag scelti non trovano nulla si ripiega su tutti gli artisti, senza errori.
         val names = catalog?.artists?.map { it.name }?.ifEmpty { null } ?: ARTISTS
-        val artists = shuffle(names).take(total + 2)
+        val artists = shuffle(names).take(minOf(total, 15) + 2) // ogni artista è una richiesta a iTunes: nelle partite lunghe si ripetono
         val pools = mutableListOf<List<Track>>()
         var failure: CatalogException? = null
         for ((i, artist) in artists.withIndex()) {

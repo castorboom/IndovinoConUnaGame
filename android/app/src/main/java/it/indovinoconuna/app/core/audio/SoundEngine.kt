@@ -1,6 +1,8 @@
 package it.indovinoconuna.app.core.audio
 
 import android.content.Context
+import android.media.AudioTrack
+import android.os.Build
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -9,7 +11,11 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioTrackProvider
 
 /** Il minimo che serve per suonare un'anteprima: permette di provare la logica dei tempi senza Android. */
 internal interface SoundEngine {
@@ -32,6 +38,25 @@ internal interface SoundEngine {
     }
 }
 
+/**
+ * Manda la musica sull'uscita audio principale, la stessa dei suoni del telecomando.
+ * Di serie Media3 chiede l'uscita a risparmio energetico («deep buffer»): su alcuni box TV è un secondo
+ * decoder, e ogni clic del menu che apre e chiude quello principale si sente come uno scatto nella musica.
+ * Chiedere la bassa latenza basta a evitarla; il buffer resta quello lungo di Media3.
+ */
+@OptIn(UnstableApi::class)
+private class MainOutputRenderers(context: Context) : DefaultRenderersFactory(context) {
+    override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink =
+        DefaultAudioSink.Builder(context)
+            .setEnableFloatOutput(enableFloatOutput)
+            .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+            .setAudioTrackProvider(object : DefaultAudioTrackProvider() {
+                override fun customizeAudioTrackBuilder(builder: AudioTrack.Builder): AudioTrack.Builder =
+                    if (Build.VERSION.SDK_INT >= 26) builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY) else builder
+            })
+            .build()
+}
+
 @OptIn(UnstableApi::class)
 internal class ExoSoundEngine(private val context: Context) : SoundEngine {
     private var created: ExoPlayer? = null
@@ -42,7 +67,7 @@ internal class ExoSoundEngine(private val context: Context) : SoundEngine {
     override val position: Long get() = created?.currentPosition ?: 0L
 
     /** Creato al primo uso: su un box TV il decoder non va occupato prima che serva. */
-    private fun player(): ExoPlayer = created ?: ExoPlayer.Builder(context)
+    private fun player(): ExoPlayer = created ?: ExoPlayer.Builder(context, MainOutputRenderers(context))
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
             true,

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,14 +39,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import it.indovinoconuna.app.core.catalog.TagIndex
+import it.indovinoconuna.app.core.party.MIN_ROUNDS
 import it.indovinoconuna.app.core.party.ROUND_CHOICES
 import it.indovinoconuna.app.ui.ButtonKind
 import it.indovinoconuna.app.ui.Ind
 import it.indovinoconuna.app.ui.IndButton
+import it.indovinoconuna.app.ui.IndDialog
 import it.indovinoconuna.app.ui.IndText
 import it.indovinoconuna.app.ui.IndTextButton
 import it.indovinoconuna.app.ui.LocalWindow
 import it.indovinoconuna.app.ui.indClickable
+import it.indovinoconuna.app.ui.initialFocus
 
 /** Card mostrate sul touch prima di «Mostra tutti» (4 righe da 3 su telefono, 3 da 4 su tablet). */
 private const val COLLAPSED = 12
@@ -220,35 +225,90 @@ private fun Chip(label: String, cover: @Composable () -> Unit) {
     }
 }
 
-/** 5, 10 o 15 canzoni. Il titolo e il motivo dei numeri spenti ([roundsHint]) li mette chi lo usa. */
+/**
+ * Le scelte rapide più «Altro», che apre un numero libero fino a [max].
+ * Il titolo e il motivo dei numeri spenti ([roundsHint]) li mette chi lo usa.
+ */
 @Composable
-fun RoundPicker(selected: Int, allowed: List<Int>, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val colors = Ind.colors
-    val dims = Ind.dims
-    val shape = RoundedCornerShape(dims.buttonRadius)
+fun RoundPicker(selected: Int, max: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val current = remember { FocusRequester() }
+    val none = max < MIN_ROUNDS
+    val custom = !none && selected !in ROUND_CHOICES
+    var editing by rememberSaveable { mutableStateOf(false) }
     Row(
         modifier
             // Arrivando dall'alto o dal basso il fuoco va sul numero scelto, non sul più vicino.
-            .focusRestorer(if (selected in allowed) current else FocusRequester.Default)
+            .focusRestorer(if (none) FocusRequester.Default else current)
             .focusGroup(),
-        horizontalArrangement = Arrangement.spacedBy(dims.gap),
+        horizontalArrangement = Arrangement.spacedBy(Ind.dims.gap),
     ) {
         ROUND_CHOICES.forEach { n ->
-            val on = n == selected
-            val enabled = n in allowed
-            Box(
-                (if (on) Modifier.focusRequester(current) else Modifier)
-                    .indClickable(shape, enabled = enabled, selected = on) { onSelect(n) }
-                    .semantics { contentDescription = "$n canzoni" }
-                    .alpha(if (enabled) 1f else .35f)
-                    .background(if (on) colors.acqua else colors.surfaceRaised, shape)
-                    .border(dims.border, if (on) colors.ink else Color.Transparent, shape)
-                    .size(dims.tapMin + 16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                IndText("$n", Ind.type.title, color = if (on) colors.onAcqua else colors.ink)
+            val on = !none && n == selected
+            RoundChip("$n", "$n canzoni", on, n <= max, if (on) Modifier.focusRequester(current) else Modifier) { onSelect(n) }
+        }
+        RoundChip(
+            if (custom) "$selected" else "Altro",
+            if (custom) "Altro numero: $selected canzoni" else "Altro numero di canzoni",
+            custom,
+            !none,
+            if (custom) Modifier.focusRequester(current) else Modifier,
+        ) { editing = true }
+    }
+    if (editing) RoundDialog(selected, max, onSelect) { editing = false }
+}
+
+@Composable
+private fun RowScope.RoundChip(text: String, label: String, on: Boolean, enabled: Boolean, focus: Modifier, onClick: () -> Unit) {
+    val colors = Ind.colors
+    val dims = Ind.dims
+    val shape = RoundedCornerShape(dims.buttonRadius)
+    Box(
+        focus
+            // Sui telefoni stretti cinque tasti interi non ci stanno: si restringono insieme.
+            .weight(1f, fill = false)
+            .indClickable(shape, enabled = enabled, selected = on, onClick = onClick)
+            .semantics { contentDescription = label }
+            .alpha(if (enabled) 1f else .35f)
+            .background(if (on) colors.acqua else colors.surfaceRaised, shape)
+            .border(dims.border, if (on) colors.ink else Color.Transparent, shape)
+            .size(dims.tapMin + 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        IndText(text, if (text.length > 2) Ind.type.label else Ind.type.title, color = if (on) colors.onAcqua else colors.ink, maxLines = 1)
+    }
+}
+
+/** Numero libero a passi di 1 e di 5: col telecomando si fa prima che con la tastiera. */
+@Composable
+private fun RoundDialog(selected: Int, max: Int, onSelect: (Int) -> Unit, onDismiss: () -> Unit) {
+    var n by rememberSaveable { mutableIntStateOf(selected.coerceIn(MIN_ROUNDS, max)) }
+    IndDialog("Quante canzoni?", onDismiss) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Ind.dims.gap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // I tasti non si spengono ai limiti: spegnendosi perderebbero il fuoco.
+            listOf(-5, -1, 0, 1, 5).forEach { step ->
+                if (step == 0) {
+                    IndText(
+                        "$n",
+                        Ind.type.displayL,
+                        Modifier.weight(1.4f).semantics { liveRegion = LiveRegionMode.Polite },
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                    )
+                } else {
+                    IndButton(
+                        if (step > 0) "+$step" else "−${-step}",
+                        { n = (n + step).coerceIn(MIN_ROUNDS, max) },
+                        Modifier.weight(1f).then(if (step == 1) Modifier.initialFocus(Unit) else Modifier),
+                        kind = ButtonKind.Muted,
+                    )
+                }
             }
         }
+        IndText("Da $MIN_ROUNDS a $max", Ind.type.body, Modifier.fillMaxWidth(), color = Ind.colors.inkMuted, textAlign = TextAlign.Center)
+        IndButton("Fatto", { onSelect(n); onDismiss() }, Modifier.fillMaxWidth(), large = true)
     }
 }

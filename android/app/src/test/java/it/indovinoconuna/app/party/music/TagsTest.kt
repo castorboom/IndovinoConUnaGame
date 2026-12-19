@@ -21,21 +21,21 @@ class TagsTest {
 
     @Test
     fun `canzoni consentite secondo i brani`() {
-        assertEquals(listOf(5, 10, 15), allowedRounds(TagIndex.Empty, listOf("a")))
-        assertEquals(listOf(5, 10, 15), allowedRounds(index(15), emptyList()))
-        assertEquals(listOf(5, 10), allowedRounds(index(14), emptyList()))
-        assertEquals(emptyList<Int>(), allowedRounds(index(100), listOf("a")))
-        assertEquals(listOf(5), allowedRounds(index(100), listOf("a", "b")))
+        assertEquals(50, maxRounds(TagIndex.Empty, listOf("a")))
+        assertEquals(50, maxRounds(index(1800), emptyList()))
+        assertEquals(14, maxRounds(index(14), emptyList()))
+        assertEquals(4, maxRounds(index(100), listOf("a")))
+        assertEquals(8, maxRounds(index(100), listOf("a", "b")))
     }
 
     @Test
     fun `il motivo dei numeri spenti`() {
         assertNull(roundsHint(TagIndex.Empty, emptyList()))
-        assertNull(roundsHint(index(15), emptyList()))
-        assertEquals("Nel catalogo ci sono 4 brani: al massimo 0 canzoni per partita.", roundsHint(index(4), emptyList()))
+        assertNull(roundsHint(index(30), emptyList()))
+        assertEquals("Nel catalogo ci sono 4 brani: ne servono almeno 5.", roundsHint(index(4), emptyList()))
         assertEquals("Con questi tag ci sono solo 4 brani: aggiungi altri album.", roundsHint(index(99), listOf("a")))
         assertEquals(
-            "Con questi album ci sono 8 brani: al massimo 5 canzoni per partita.",
+            "Con questi album ci sono 8 brani: al massimo 8 canzoni per partita.",
             roundsHint(index(99), listOf("a", "b")),
         )
     }

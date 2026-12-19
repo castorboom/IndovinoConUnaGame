@@ -35,7 +35,7 @@ import it.indovinoconuna.app.core.catalog.TagIndex
 import it.indovinoconuna.app.core.model.ScreenSnapshot
 import it.indovinoconuna.app.party.music.RoundPicker
 import it.indovinoconuna.app.party.music.TagPicker
-import it.indovinoconuna.app.party.music.allowedRounds
+import it.indovinoconuna.app.party.music.maxRounds
 import it.indovinoconuna.app.party.music.roundsHint
 import it.indovinoconuna.app.party.music.tagTitle
 import it.indovinoconuna.app.party.stage.StageHeader
@@ -124,6 +124,13 @@ internal fun hostIssue(
     else -> null
 }
 
+/** Sulla TV non c'è il comando per mandare l'audio a uno Schermo: una scelta rimasta memorizzata la lascerebbe muta. */
+@Composable
+internal fun KeepAudioOnTv(screenAudio: Boolean, onLocalAudio: () -> Unit) {
+    val tv = LocalWindow.current.isTv
+    LaunchedEffect(tv, screenAudio) { if (tv && screenAudio) onLocalAudio() }
+}
+
 /** Con una partita in corso si resta accesi a lungo, ma non per sempre: la Regia può essere stata abbandonata. */
 private const val IDLE_PLAYING = 60 * 60_000L
 private const val IDLE_WAITING = 10 * 60_000L
@@ -172,9 +179,8 @@ internal fun HostFrame(
     BackHandler { closing = true }
     IndScreen(modifier, scroll = scroll, maxWidth = maxWidth) {
         StageHeader(snap) {
-            // Da lontano e senza puntatore le sole icone non si spiegano.
+            // Da lontano le sole icone non si spiegano. E la TV è già lo Schermo: non serve collegarne un altro.
             if (tv) {
-                IndButton("Collega uno Schermo", { connecting = true }, kind = ButtonKind.Muted, icon = IndIcons.Cast)
                 IndButton("Chiudi", { closing = true }, kind = ButtonKind.Muted, icon = IndIcons.Close)
             } else {
                 IndIconButton(IndIcons.Cast, "Collega uno Schermo", { connecting = true })
@@ -224,7 +230,7 @@ internal fun MusicForm(
     rest: @Composable ColumnScope.() -> Unit,
 ) {
     val known = index ?: TagIndex.Empty
-    val allowed = allowedRounds(known, tags)
+    val max = maxRounds(known, tags)
     val gap = Arrangement.spacedBy(Ind.dims.gapLarge)
     val albums: @Composable () -> Unit = {
         if (index == null) {
@@ -246,7 +252,7 @@ internal fun MusicForm(
             verticalArrangement = Arrangement.spacedBy(Ind.dims.gap),
         ) {
             IndText("QUANTE CANZONI?", Ind.type.caps, Modifier.semantics { heading() }, color = Ind.colors.inkMuted)
-            RoundPicker(effectiveRounds(rounds, allowed), allowed, onRounds)
+            RoundPicker(effectiveRounds(rounds, max), max, onRounds)
             if (known.tags.isNotEmpty()) {
                 roundsHint(known, tags)?.let {
                     IndText(it, Ind.type.body, color = Ind.colors.corallo, textAlign = TextAlign.Center)

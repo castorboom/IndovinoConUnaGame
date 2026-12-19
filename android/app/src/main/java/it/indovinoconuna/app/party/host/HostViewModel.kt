@@ -6,11 +6,12 @@ import it.indovinoconuna.app.AppGraph
 import it.indovinoconuna.app.core.catalog.TagIndex
 import it.indovinoconuna.app.core.model.PartyMode
 import it.indovinoconuna.app.core.party.AVATARS
+import it.indovinoconuna.app.core.party.MIN_ROUNDS
 import it.indovinoconuna.app.core.party.ROUND_CHOICES
 import it.indovinoconuna.app.core.party.cleanName
 import it.indovinoconuna.app.core.rooms.HostCheck
 import it.indovinoconuna.app.core.rooms.RoomException
-import it.indovinoconuna.app.party.music.allowedRounds
+import it.indovinoconuna.app.party.music.maxRounds
 import it.indovinoconuna.app.party.music.keepExisting
 import it.indovinoconuna.app.party.music.loadLastTags
 import it.indovinoconuna.app.party.music.saveLastTags
@@ -47,7 +48,7 @@ data class SetupForm(
 )
 
 /** Musica e durata calcolate dal modulo e dal catalogo. */
-data class MusicChoice(val index: TagIndex, val tags: List<String>, val allowed: List<Int>, val rounds: Int, val ready: Boolean) {
+data class MusicChoice(val index: TagIndex, val tags: List<String>, val max: Int, val rounds: Int, val ready: Boolean) {
     val usesTags: Boolean get() = index.tags.isNotEmpty()
 }
 
@@ -55,8 +56,8 @@ data class MusicChoice(val index: TagIndex, val tags: List<String>, val allowed:
 internal fun musicChoice(form: SetupForm, index: TagIndex?, last: List<String>): MusicChoice {
     val known = index ?: TagIndex.Empty
     val tags = form.tags ?: keepExisting(last, known.tags)
-    val allowed = allowedRounds(known, tags)
-    return MusicChoice(known, tags, allowed, effectiveRounds(form.rounds, allowed), ready = index != null && allowed.isNotEmpty())
+    val max = maxRounds(known, tags)
+    return MusicChoice(known, tags, max, effectiveRounds(form.rounds, max), ready = index != null && max >= MIN_ROUNDS)
 }
 
 /** Avvio della Regia: riprende la partita in corso, altrimenti fa scegliere come giocare. */

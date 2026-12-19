@@ -2,6 +2,8 @@ package it.indovinoconuna.app.party.music
 
 import it.indovinoconuna.app.core.catalog.GameTag
 import it.indovinoconuna.app.core.catalog.TagIndex
+import it.indovinoconuna.app.core.party.MAX_ROUNDS
+import it.indovinoconuna.app.core.party.MIN_ROUNDS
 import it.indovinoconuna.app.core.party.ROUND_CHOICES
 import it.indovinoconuna.app.core.storage.LocalStore
 import it.indovinoconuna.app.core.storage.read
@@ -9,22 +11,19 @@ import it.indovinoconuna.app.core.storage.write
 
 private const val LAST_TAGS_KEY = "icu:party-tags:v1"
 
-/** Numeri di canzoni consentiti con i tag scelti (servono abbastanza brani); nessun tag = tutto il catalogo. */
-fun allowedRounds(index: TagIndex, selected: List<String>): List<Int> {
-    if (index.tags.isEmpty()) return ROUND_CHOICES
-    val count = playable(index, selected)
-    return ROUND_CHOICES.filter { it <= count }
-}
+/** Quante canzoni al massimo con i tag scelti (servono abbastanza brani); nessun tag = tutto il catalogo. */
+fun maxRounds(index: TagIndex, selected: List<String>): Int =
+    if (index.tags.isEmpty()) MAX_ROUNDS else minOf(playable(index, selected), MAX_ROUNDS)
 
-/** Perché qualche numero di canzoni non si può scegliere; null se si possono scegliere tutti. */
+/** Perché qualche numero di canzoni non si può scegliere; null se si possono scegliere tutti quelli rapidi. */
 fun roundsHint(index: TagIndex, selected: List<String>): String? {
-    val most = allowedRounds(index, selected).lastOrNull()
-    if (most == ROUND_CHOICES.last()) return null
-    val count = playable(index, selected)
+    val most = maxRounds(index, selected)
+    if (most >= ROUND_CHOICES.last()) return null
     return when {
-        selected.isEmpty() -> "Nel catalogo ci sono $count brani: al massimo ${most ?: 0} canzoni per partita."
-        most == null -> "Con questi tag ci sono solo $count brani: aggiungi altri album."
-        else -> "Con questi album ci sono $count brani: al massimo $most canzoni per partita."
+        selected.isEmpty() && most < MIN_ROUNDS -> "Nel catalogo ci sono $most brani: ne servono almeno $MIN_ROUNDS."
+        selected.isEmpty() -> "Nel catalogo ci sono $most brani: al massimo $most canzoni per partita."
+        most < MIN_ROUNDS -> "Con questi tag ci sono solo $most brani: aggiungi altri album."
+        else -> "Con questi album ci sono $most brani: al massimo $most canzoni per partita."
     }
 }
 

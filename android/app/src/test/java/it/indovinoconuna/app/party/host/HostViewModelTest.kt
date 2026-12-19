@@ -178,9 +178,9 @@ class HostViewModelTest {
         assertEquals(15, all.rounds)
         val rock = musicChoice(SetupForm(rounds = 15), index, listOf("rock"))
         assertEquals(listOf("rock"), rock.tags)
-        assertEquals(5, rock.rounds)
+        assertEquals(7, rock.rounds)
         assertTrue(rock.ready)
         assertFalse(musicChoice(SetupForm(), null, emptyList()).ready)
-        assertEquals("5 canzoni · Rock", nextSummary(index, NextGame(10, listOf("rock"))))
+        assertEquals("7 canzoni · Rock", nextSummary(index, NextGame(10, listOf("rock"))))
     }
 }

@@ -63,6 +63,7 @@ internal fun OnlineHostScreen(host: OnlineHost, tags: StateFlow<TagIndex?>) {
     // Riaprendo la Regia a risposta già data la carta A non prende il fuoco.
     val answered = remember(phase, save.index) { picked != null }
     val focus = Triple(phase, save.index, nudge)
+    KeepAudioOnTv(ui.screenAudio) { host.setScreenAudio(false) }
     val issue = hostIssue(
         ui.playlist,
         if (lost) LOST else ui.error,

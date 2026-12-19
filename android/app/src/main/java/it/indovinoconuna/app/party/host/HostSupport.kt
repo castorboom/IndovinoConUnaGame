@@ -5,7 +5,8 @@ import it.indovinoconuna.app.core.catalog.CatalogException
 import it.indovinoconuna.app.core.catalog.CatalogRepository
 import it.indovinoconuna.app.core.catalog.TagIndex
 import it.indovinoconuna.app.core.model.Round
-import it.indovinoconuna.app.party.music.allowedRounds
+import it.indovinoconuna.app.core.party.MIN_ROUNDS
+import it.indovinoconuna.app.party.music.maxRounds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -44,12 +45,12 @@ internal class PressGuard(private val now: () -> Long) {
 }
 
 /** Quante canzoni si giocano davvero: la scelta fatta, o il massimo permesso dagli album. */
-internal fun effectiveRounds(wanted: Int, allowed: List<Int>): Int = if (wanted in allowed) wanted else allowed.lastOrNull() ?: wanted
+internal fun effectiveRounds(wanted: Int, max: Int): Int = minOf(wanted, max).coerceAtLeast(MIN_ROUNDS)
 
 /** Scelte per la partita successiva. */
 data class NextGame(val rounds: Int, val tags: List<String>) {
-    fun total(index: TagIndex): Int = effectiveRounds(rounds, allowedRounds(index, tags))
-    fun ready(index: TagIndex): Boolean = index.tags.isEmpty() || allowedRounds(index, tags).isNotEmpty()
+    fun total(index: TagIndex): Int = effectiveRounds(rounds, maxRounds(index, tags))
+    fun ready(index: TagIndex): Boolean = maxRounds(index, tags) >= MIN_ROUNDS
 }
 
 data class PlaylistStatus(val progress: String? = null, val error: String? = null)

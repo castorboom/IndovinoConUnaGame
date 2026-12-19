@@ -31,7 +31,11 @@ const val MAX_NAME = 16
 /** Niente 0/O e 1/I: i codici si leggono a voce e da lontano. */
 const val CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
-val ROUND_CHOICES: List<Int> = listOf(5, 10, 15)
+val ROUND_CHOICES: List<Int> = listOf(5, 10, 15, 30)
+const val MIN_ROUNDS = 5
+
+/** Le regole del database non accettano stanze più lunghe. */
+const val MAX_ROUNDS = 50
 val AVATARS: List<String> =
     listOf("🎤", "🎸", "🥁", "🎹", "🎷", "🎺", "🎻", "🎧", "🪩", "🦄", "🐙", "🦊", "🐸", "🐼", "🍕", "🚀")
 
