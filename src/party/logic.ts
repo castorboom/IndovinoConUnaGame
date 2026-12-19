@@ -1,3 +1,4 @@
+import { languageOf } from '../lib/language';
 import { CatalogError, httpsUrl, isTrack, sameSong, trackLabel, type Track } from '../lib/catalog';
 import { shuffle, type Rng } from '../lib/rng';
 import { isRecord, primaryArtist } from '../lib/text';
@@ -125,7 +126,8 @@ export function ranking(players: Record<string, Player>, scores: Record<string, 
  * titoli dello stesso artista, presi da tutto il catalogo: così bisogna
  * riconoscere il titolo giusto, non solo la voce. Se l'artista non ne ha
  * abbastanza si completano con artisti diversi e, se l'anno è noto, dello
- * stesso periodo. `extra` allarga la scelta delle alternative oltre ai brani
+ * stesso periodo. Finché bastano sono tutte nella lingua della canzone:
+ * un titolo straniero fra tre italiani si troverebbe per esclusione. `extra` allarga la scelta delle alternative oltre ai brani
  * in gioco (es. tutto il catalogo per un tema piccolo).
  */
 export function buildRounds(pools: readonly Track[][], total: number, rnd: Rng = Math.random, extra: readonly Track[] = []): Round[] {
@@ -133,6 +135,7 @@ export function buildRounds(pools: readonly Track[][], total: number, rnd: Rng =
   const playable = usable.flat();
   const all = [...playable, ...extra.filter((t) => !playable.includes(t))];
   if (all.length < 4) throw new CatalogError('empty');
+  const language = languageOf(all);
   const used: Track[] = [];
   const fresh = (list: readonly Track[]) => list.filter((t) => !used.some((u) => sameSong(u, t)));
   const rounds: Round[] = [];
@@ -159,6 +162,11 @@ export function buildRounds(pools: readonly Track[][], total: number, rnd: Rng =
     const sameArtist = all.filter((t) => primaryArtist(t.artist) === artist);
     const others = all.filter((t) => !pool.includes(t) && primaryArtist(t.artist) !== artist);
     const near = (t: Track) => track.year !== undefined && t.year !== undefined && Math.abs(t.year - track.year) <= 5;
+    const alike = (t: Track) => language(t) === language(track);
+    add([...pool, ...sameArtist].filter(alike), 3);
+    add(others.filter((t) => near(t) && alike(t)), 3);
+    add(others.filter(alike), 3);
+    // Nella stessa lingua non ce n'è abbastanza: va bene qualunque brano.
     add([...pool, ...sameArtist], 3);
     add(others.filter(near), 3);
     add(others, 3);
