@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sfondo del tema Palco: evita il lampo bianco all'avvio. -->
+    <color name="surface">#121212</color>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Il traffico in chiaro serve solo per gli emulatori Firebase locali. -->
+    <application android:usesCleartextTraffic="true">
+        <activity
+            android:name=".debug.GalleryActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density"
+            android:exported="true" />
+    </application>
+</manifest>

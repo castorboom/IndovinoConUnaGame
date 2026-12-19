@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@source not "../android";
 /* Design system «L'Indovino con Una!»: token (temi Palco/Riviera, font) e componenti con le animazioni da quiz.
    Sono in layer, così le utility di Tailwind possono ancora correggere un dettaglio. */
 @import './design/tokens.css' layer(base);
