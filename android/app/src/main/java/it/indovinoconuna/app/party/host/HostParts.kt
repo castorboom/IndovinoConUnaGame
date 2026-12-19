@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -160,6 +161,9 @@ internal fun StayAwake(playing: Boolean, change: Any?, content: @Composable () -
     ) { content() }
 }
 
+/** Entro quanto vale la seconda pressione di Indietro. */
+private const val BACK_AGAIN_MS = 3_000L
+
 /** Cornice delle due Regie: intestazione, collegamento dello Schermo, chiusura con conferma (anche da Indietro). */
 @Composable
 internal fun HostFrame(
@@ -176,12 +180,38 @@ internal fun HostFrame(
     var closing by rememberSaveable { mutableStateOf(false) }
     var connecting by rememberSaveable { mutableStateOf(false) }
     val tv = LocalWindow.current.isTv
-    BackHandler { closing = true }
+    // Sulla TV non c'è il tasto Chiudi: si preme Indietro due volte, e poi si conferma.
+    var armed by remember { mutableStateOf(false) }
+    if (armed) {
+        LaunchedEffect(Unit) {
+            delay(BACK_AGAIN_MS)
+            armed = false
+        }
+    }
+    BackHandler {
+        if (tv && !armed) {
+            armed = true
+        } else {
+            armed = false
+            closing = true
+        }
+    }
     IndScreen(modifier, scroll = scroll, maxWidth = maxWidth) {
         StageHeader(snap) {
-            // Da lontano le sole icone non si spiegano. E la TV è già lo Schermo: non serve collegarne un altro.
+            // La TV è già lo Schermo: non serve collegarne un altro.
             if (tv) {
-                IndButton("Chiudi", { closing = true }, kind = ButtonKind.Muted, icon = IndIcons.Close)
+                if (armed) {
+                    IndText(
+                        "Premi ancora Indietro per chiudere",
+                        Ind.type.label,
+                        Modifier
+                            .semantics { liveRegion = LiveRegionMode.Assertive }
+                            .background(Ind.colors.coralloSoft, CircleShape)
+                            .border(Ind.dims.border, Ind.colors.errore, CircleShape)
+                            .padding(horizontal = 22.dp, vertical = 8.dp),
+                        maxLines = 1,
+                    )
+                }
             } else {
                 IndIconButton(IndIcons.Cast, "Collega uno Schermo", { connecting = true })
                 IndIconButton(IndIcons.Close, "Chiudi la partita", { closing = true })

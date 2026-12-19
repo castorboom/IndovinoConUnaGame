@@ -9,6 +9,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -16,6 +17,9 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioTrackProvider
+
+/** Solo per il pannello delle build di debug. */
+internal var onPlayerCreated: ((ExoPlayer) -> Unit)? = null
 
 /** Il minimo che serve per suonare un'anteprima: permette di provare la logica dei tempi senza Android. */
 internal interface SoundEngine {
@@ -57,6 +61,21 @@ private class MainOutputRenderers(context: Context) : DefaultRenderersFactory(co
             .build()
 }
 
+/** Lettore configurato per il gioco: uscita principale, pausa se un'altra app prende l'audio. */
+@OptIn(UnstableApi::class, ExperimentalApi::class)
+internal fun newGamePlayer(context: Context): ExoPlayer = ExoPlayer.Builder(context, MainOutputRenderers(context))
+    .setAudioAttributes(
+        AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
+        true,
+    )
+    .setHandleAudioBecomingNoisy(true)
+    // Si riascolta sempre dall'inizio: tenere tutta l'anteprima evita di riscaricarla.
+    .setLoadControl(DefaultLoadControl.Builder().setBackBuffer(30_000, true).build())
+    // Di serie la posizione si aggiorna solo ogni 280 ms circa: l'ascolto da 1 secondo durerebbe di più.
+    .experimentalSetDynamicSchedulingEnabled(false)
+    .build()
+    .also { onPlayerCreated?.invoke(it) }
+
 @OptIn(UnstableApi::class)
 internal class ExoSoundEngine(private val context: Context) : SoundEngine {
     private var created: ExoPlayer? = null
@@ -67,19 +86,10 @@ internal class ExoSoundEngine(private val context: Context) : SoundEngine {
     override val position: Long get() = created?.currentPosition ?: 0L
 
     /** Creato al primo uso: su un box TV il decoder non va occupato prima che serva. */
-    private fun player(): ExoPlayer = created ?: ExoPlayer.Builder(context, MainOutputRenderers(context))
-        .setAudioAttributes(
-            AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
-            true,
-        )
-        .setHandleAudioBecomingNoisy(true)
-        // Si riascolta sempre dall'inizio: tenere tutta l'anteprima evita di riscaricarla.
-        .setLoadControl(DefaultLoadControl.Builder().setBackBuffer(30_000, true).build())
-        .build()
-        .also {
-            it.addListener(events)
-            created = it
-        }
+    private fun player(): ExoPlayer = created ?: newGamePlayer(context).also {
+        it.addListener(events)
+        created = it
+    }
 
     private val events = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) {

@@ -4,6 +4,8 @@ import it.indovinoconuna.app.AppConfig
 import it.indovinoconuna.app.AppGraph
 import it.indovinoconuna.app.core.audio.ClipPlayer
 import it.indovinoconuna.app.core.audio.HostAudio
+import it.indovinoconuna.app.core.audio.Music
+import it.indovinoconuna.app.core.audio.MusicPlayer
 import it.indovinoconuna.app.core.catalog.CatalogException
 import it.indovinoconuna.app.core.catalog.CatalogRepository
 import it.indovinoconuna.app.core.catalog.TagIndex
@@ -389,6 +391,18 @@ class FakeGraph(override val appScope: CoroutineScope, private val clock: () -> 
     override fun now(): Long = clock()
     override fun newHostAudio(scope: CoroutineScope): HostAudio = hostAudio
     override fun newClipPlayer(scope: CoroutineScope): ClipPlayer = clipPlayer
+
+    /** Musica di sottofondo in corso. */
+    var music: Music? = null
+    override fun newMusicPlayer() = object : MusicPlayer {
+        override suspend fun play(music: Music?) {
+            this@FakeGraph.music = music
+        }
+
+        override fun release() {
+            music = null
+        }
+    }
 
     companion object {
         const val EPOCH = 1_800_000_000_000L

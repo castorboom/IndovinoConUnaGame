@@ -8,8 +8,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import it.indovinoconuna.app.core.audio.ClipPlayer
 import it.indovinoconuna.app.core.audio.DefaultClipPlayer
 import it.indovinoconuna.app.core.audio.DefaultHostAudio
+import it.indovinoconuna.app.core.audio.ExoMusicPlayer
 import it.indovinoconuna.app.core.audio.ExoSoundEngine
 import it.indovinoconuna.app.core.audio.HostAudio
+import it.indovinoconuna.app.core.audio.MusicPlayer
 import it.indovinoconuna.app.core.catalog.CatalogRepository
 import it.indovinoconuna.app.core.catalog.DefaultCatalogRepository
 import it.indovinoconuna.app.core.catalog.ItunesSource
@@ -48,6 +50,9 @@ interface AppGraph {
 
     /** Va rilasciato da chi lo crea. */
     fun newClipPlayer(scope: CoroutineScope): ClipPlayer
+
+    /** Va rilasciato da chi lo crea. */
+    fun newMusicPlayer(): MusicPlayer
 }
 
 data class AppConfig(
@@ -106,4 +111,6 @@ class DefaultAppGraph(private val context: Context) : AppGraph {
 
     override fun newClipPlayer(scope: CoroutineScope): ClipPlayer =
         DefaultClipPlayer(ExoSoundEngine(context), scope, SystemClock::elapsedRealtime)
+
+    override fun newMusicPlayer(): MusicPlayer = ExoMusicPlayer(context)
 }

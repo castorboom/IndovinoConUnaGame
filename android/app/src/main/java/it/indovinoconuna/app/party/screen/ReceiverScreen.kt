@@ -35,6 +35,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import it.indovinoconuna.app.LocalAppGraph
 import it.indovinoconuna.app.core.audio.KeepScreenOn
 import it.indovinoconuna.app.core.audio.StopOnBackground
+import it.indovinoconuna.app.core.audio.backgroundMusic
+import it.indovinoconuna.app.core.audio.musicFor
 import it.indovinoconuna.app.core.model.ScreenSnapshot
 import it.indovinoconuna.app.core.party.cleanCode
 import it.indovinoconuna.app.nav.AppNavigator
@@ -69,7 +71,9 @@ fun ReceiverScreen(initialCode: String, nav: AppNavigator) {
     val state by vm.state.collectAsStateWithLifecycle()
     val awake by vm.keepAwake.collectAsStateWithLifecycle()
     KeepScreenOn(awake)
-    MediaKeys(vm::toggleAudio)
+    val music = (state as? ReceiverState.Stage)?.snap?.takeIf { it.screenAudio }?.let { musicFor(it.phase) }
+    val toggleMusic = backgroundMusic(music)
+    MediaKeys { if (music != null) toggleMusic() else vm.toggleAudio() }
     StopOnBackground { vm.onForeground(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onForeground(true) }
 

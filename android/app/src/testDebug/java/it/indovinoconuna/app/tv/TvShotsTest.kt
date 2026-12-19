@@ -223,11 +223,8 @@ class TvShotsTest : TvTest() {
     fun hostDialogs() {
         graph.online(Phase.Lobby, 3)
         host()
-        press(KEYCODE_DPAD_UP, 4)
-        shot("07-comandi")
-        ok()
-        shot("07-dialogo")
         press(KeyEvent.KEYCODE_BACK)
+        shot("07-indietro")
         press(KeyEvent.KEYCODE_BACK)
         shot("07-chiudere")
     }

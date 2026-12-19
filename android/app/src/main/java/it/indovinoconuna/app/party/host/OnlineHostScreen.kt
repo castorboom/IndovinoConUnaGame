@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.indovinoconuna.app.core.audio.StopOnBackground
+import it.indovinoconuna.app.core.audio.backgroundMusic
+import it.indovinoconuna.app.core.audio.musicFor
 import it.indovinoconuna.app.core.catalog.TagIndex
 import it.indovinoconuna.app.core.model.Phase
 import it.indovinoconuna.app.party.stage.StageView
@@ -43,7 +45,10 @@ internal fun OnlineHostScreen(host: OnlineHost, tags: StateFlow<TagIndex?>) {
 
     val save = ui.save
     val phase = save.phase
-    MediaKeys(host::toggleAudio)
+    // Se l'audio esce dallo Schermo, anche la musica suona lì.
+    val music = musicFor(phase).takeIf { !ui.screenAudio }
+    val toggleMusic = backgroundMusic(music)
+    MediaKeys { if (music != null) toggleMusic() else host.toggleAudio() }
     StopOnBackground(host::onBackground)
 
     val edit = { open: Boolean ->

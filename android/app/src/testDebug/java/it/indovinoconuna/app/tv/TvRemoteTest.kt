@@ -7,6 +7,7 @@ import android.view.KeyEvent.KEYCODE_DPAD_RIGHT
 import android.view.KeyEvent.KEYCODE_DPAD_UP
 import android.view.KeyEvent.KEYCODE_ENTER
 import android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+import it.indovinoconuna.app.core.audio.Music
 import it.indovinoconuna.app.core.model.Phase
 import it.indovinoconuna.app.home.HomeScreen
 import it.indovinoconuna.app.nav.Route
@@ -100,8 +101,14 @@ class TvRemoteTest : TvTest() {
         graph.online(Phase.Lobby, 3)
         host()
         assertFocus("Inizia la partita")
+        assertEquals(Music.Waiting, graph.music)
+        press(KEYCODE_MEDIA_PLAY_PAUSE)
+        assertNull(graph.music)
+        press(KEYCODE_MEDIA_PLAY_PAUSE)
+        assertEquals(Music.Waiting, graph.music)
         doubleOk()
         assertFocus("Rivela subito")
+        assertNull(graph.music)
         repeat(sceneRounds.size) { i ->
             assertEquals(i, graph.store.onlineSave()?.index)
             doubleOk()
@@ -109,6 +116,7 @@ class TvRemoteTest : TvTest() {
             doubleOk()
         }
         assertFocus("Gioca ancora")
+        assertEquals(Music.Final, graph.music)
         press(KEYCODE_DPAD_LEFT, 2)
         assertFocus("Musica e canzoni")
         doubleOk()
@@ -118,7 +126,19 @@ class TvRemoteTest : TvTest() {
         assertEquals(Phase.Final, graph.store.onlineSave()?.phase)
         ok()
         assertFocus("Inizia la partita")
+        assertTrue(labels().none { it == "Chiudi" })
+        // La prima pressione avvisa e scade da sola; due di fila chiedono conferma.
         press(KEYCODE_BACK)
+        val hint = { labels().any { it == "Premi ancora Indietro per chiudere" } }
+        assertTrue(hint())
+        // Le attese dentro Compose seguono l'orologio vero, non quello simulato.
+        val limit = System.nanoTime() + 10_000_000_000
+        while (hint() && System.nanoTime() < limit) {
+            Thread.sleep(20)
+            pass(16)
+        }
+        assertFalse(hint())
+        press(KEYCODE_BACK, 2)
         assertFocus("Annulla")
         press(KEYCODE_DPAD_RIGHT)
         ok()

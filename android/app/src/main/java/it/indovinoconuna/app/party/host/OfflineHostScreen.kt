@@ -30,6 +30,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.indovinoconuna.app.core.audio.StopOnBackground
+import it.indovinoconuna.app.core.audio.backgroundMusic
+import it.indovinoconuna.app.core.audio.musicFor
 import it.indovinoconuna.app.core.catalog.TagIndex
 import it.indovinoconuna.app.core.model.Phase
 import it.indovinoconuna.app.core.model.ScreenAudio
@@ -69,11 +71,14 @@ internal fun OfflineHostScreen(host: OfflineHost, tags: StateFlow<TagIndex?>) {
     // L'avviso premuto sparisce: il fuoco torna sul comando principale.
     var nudge by remember { mutableIntStateOf(0) }
 
-    MediaKeys(host::toggleListen)
-    StopOnBackground(host::onBackground)
-
     val save = ui.save
     val phase = save.phase
+    // Se l'audio esce dallo Schermo, anche la musica suona lì.
+    val music = musicFor(phase).takeIf { !ui.screenAudio }
+    val toggleMusic = backgroundMusic(music)
+    MediaKeys { if (music != null) toggleMusic() else host.toggleListen() }
+    StopOnBackground(host::onBackground)
+
     val edit = { open: Boolean ->
         host.settle()
         editing = open
