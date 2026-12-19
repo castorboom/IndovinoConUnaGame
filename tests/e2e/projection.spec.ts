@@ -14,7 +14,7 @@ test('online: l’host gioca anche lui e lo Schermo si proietta (seconda finestr
   const host = await hostCtx.newPage();
   await host.goto('/party/host');
   await host.getByRole('button', { name: /^Online/ }).click();
-  await host.getByRole('button', { name: '5', exact: true }).click();
+  await host.getByRole('button', { name: '5 canzoni', exact: true }).click();
   await host.getByLabel('Il tuo nome, se giochi anche tu').fill('Leo');
   await host.getByRole('button', { name: 'Crea la stanza' }).click();
   const code = (await host.getByTestId('room-code').innerText()).trim();
@@ -78,7 +78,7 @@ test('in presenza: il presentatore fa ascoltare, vede la risposta e assegna i pu
   host.on('dialog', (dialog) => void dialog.accept());
   await host.goto('/party/host');
   await host.getByRole('button', { name: /^In presenza/ }).click();
-  await host.getByRole('button', { name: '5', exact: true }).click();
+  await host.getByRole('button', { name: '5 canzoni', exact: true }).click();
   for (const name of ['Rossi', 'Verdi']) {
     await host.getByLabel('Nome del giocatore o della squadra').fill(name);
     await host.getByRole('button', { name: 'Aggiungi' }).click();

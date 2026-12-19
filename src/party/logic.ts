@@ -6,7 +6,10 @@ export const ROUND_MS = 30_000;
 export const MAX_POINTS = 1000;
 export const MIN_POINTS = 100;
 export const STREAK_BONUS = 50;
-export const ROUND_CHOICES = [5, 10, 15] as const;
+export const ROUND_CHOICES = [5, 10, 15, 30] as const;
+export const MIN_ROUNDS = 5;
+/** Le regole del database non accettano stanze più lunghe. */
+export const MAX_ROUNDS = 50;
 export const AVATARS = ['🎤', '🎸', '🥁', '🎹', '🎷', '🎺', '🎻', '🎧', '🪩', '🦄', '🐙', '🦊', '🐸', '🐼', '🍕', '🚀'] as const;
 
 /** Niente 0/O e 1/I: i codici si leggono a voce e da lontano. */

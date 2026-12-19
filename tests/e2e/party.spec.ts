@@ -6,6 +6,12 @@ test('party: host su TV, due giocatori, partita completa', async ({ browser }) =
   const open = async (viewport: { width: number; height: number }): Promise<Page> => {
     const context = await browser.newContext({ viewport, serviceWorkers: 'block' });
     await mockCatalog(context, problems);
+    // Registra le vibrazioni chieste dal gioco.
+    await context.addInitScript(() => {
+      const asked: unknown[] = [];
+      Object.assign(window, { asked });
+      Object.defineProperty(navigator, 'vibrate', { value: (p: unknown) => asked.push(p) > 0 });
+    });
     return context.newPage();
   };
   const host = await open({ width: 1920, height: 1080 });
@@ -15,7 +21,14 @@ test('party: host su TV, due giocatori, partita completa', async ({ browser }) =
   host.on('dialog', (dialog) => void dialog.accept());
   await host.goto('/party/host');
   await host.getByRole('button', { name: /^Online/ }).click();
-  await host.getByRole('button', { name: '5', exact: true }).click();
+  // «Altro» accetta un numero libero e lo riporta nei limiti.
+  await host.getByRole('button', { name: 'Altro' }).click();
+  const free = host.getByRole('spinbutton', { name: 'Quante canzoni' });
+  await free.fill('99');
+  await free.press('Enter');
+  await expect(free).toHaveValue('50');
+  await host.getByRole('button', { name: '5 canzoni', exact: true }).click();
+  await expect(free).toBeHidden();
   await host.getByRole('button', { name: 'Crea la stanza' }).click();
   const code = (await host.getByTestId('room-code').innerText()).trim();
   expect(code).toMatch(/^[A-Z2-9]{4}$/);
@@ -52,9 +65,12 @@ test('party: host su TV, due giocatori, partita completa', async ({ browser }) =
   await host.screenshot({ path: 'test-results/party-question.png' });
   await anna.screenshot({ path: 'test-results/party-player-question.png' });
   await bea.screenshot({ path: 'test-results/party-ipad-question.png' });
+  const buzzes = () => anna.evaluate(() => (window as unknown as { asked: unknown[] }).asked);
+  await expect.poll(buzzes).toEqual([[70, 60, 70]]);
   const first = await correctOf(0);
   await option(anna, first).click();
   await expect(anna.getByText('Risposta inviata!')).toBeVisible();
+  expect(await buzzes()).toEqual([[70, 60, 70], 35]);
   await option(bea, (first + 1) % 4).click();
   await expect(anna.getByText('Esatto!')).toBeVisible();
   await expect(bea.getByText('Sbagliato')).toBeVisible();

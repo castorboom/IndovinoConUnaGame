@@ -15,7 +15,7 @@ async function prepareRounds(
     const pools = shuffle(published.pools);
     return buildRounds(pools, total, Math.random, published.all);
   }
-  const artists = shuffle(await gameArtists(signal)).slice(0, total + 2);
+  const artists = shuffle(await gameArtists(signal)).slice(0, Math.min(total, 15) + 2); // ogni artista è una richiesta a iTunes: nelle partite lunghe si ripetono
   const pools: Track[][] = [];
   let failure: unknown;
   for (const [i, artist] of artists.entries()) {
