@@ -1,0 +1,13 @@
+# Codice da compilare già all'installazione: senza, sui box TV ogni cambio di canzone si blocca oltre 100 ms.
+HSPLit/indovinoconuna/app/**->**(**)**
+Lit/indovinoconuna/app/**;
+HPLandroidx/compose/animation/**->**(**)**
+HPLandroidx/compose/foundation/**->**(**)**
+HPLandroidx/compose/runtime/**->**(**)**
+HPLandroidx/compose/ui/**->**(**)**
+HPLandroidx/media3/**->**(**)**
+HPLcoil3/**->**(**)**
+HPLcom/google/firebase/database/**->**(**)**
+HPLkotlin/**->**(**)**
+HPLkotlinx/coroutines/**->**(**)**
+HPLkotlinx/serialization/**->**(**)**
