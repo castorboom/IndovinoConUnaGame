@@ -35,7 +35,7 @@ function csp(emulator: boolean, authDomain: string | undefined): Plugin {
     `script-src 'self' https://www.googletagmanager.com https://cdn-cookieyes.com https://apis.google.com`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https://*.mzstatic.com https://*.google-analytics.com https://*.googletagmanager.com https://cdn-cookieyes.com",
-    'media-src https://*.itunes.apple.com https://*.mzstatic.com',
+    "media-src 'self' https://*.itunes.apple.com https://*.mzstatic.com",
     `connect-src 'self' https://itunes.apple.com ${[...firebase, ...local, ...analytics].join(' ')}`,
     "font-src 'self'",
     "worker-src 'self'",

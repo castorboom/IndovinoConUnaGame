@@ -17,6 +17,7 @@ import {
   type ScreenPlayer,
   type ScreenSnapshot,
 } from './logic';
+import { musicFor, useMusic } from './music';
 import { usePlaylist } from './playlist';
 import { closeRoom, createRoom, signIn } from './room';
 import { RoundPicker } from './RoundPicker';
@@ -148,6 +149,7 @@ export default function HostOffline({ initial, onExit }: { initial: OfflineSave;
   const [showAnswer, setShowAnswer] = useState(false);
   const [screenAudio, setScreenAudio] = useScreenAudioSetting();
   const audio = useHostAudio(!screenAudio);
+  const music = useMusic(screenAudio ? null : musicFor(save.phase));
   const elapsed = useElapsed(audio.state);
 
   useWakeLock(true);
@@ -263,6 +265,7 @@ export default function HostOffline({ initial, onExit }: { initial: OfflineSave;
       snap={snap}
       wide={false}
       projector={{ link, code: save.code, onNeedCode: needCode, screenAudio, setScreenAudio, airplay: audio.airplay }}
+      music={music}
       onClose={close}
     >
       <p className="mb-4 rounded-lg bg-surface px-3 py-2 text-center text-sm text-line">

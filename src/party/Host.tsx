@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { PhoneIcon, UsersIcon } from '../components/icons';
 import { readJSON, remove } from '../lib/storage';
+import { AUTOPLAY_SECONDS, loadAutoplay, saveAutoplay } from './autoplay';
 import { firebaseConfigured } from './firebase';
 import HostOffline, { isOfflineSave, OFFLINE_KEY, PlayerEditor, type OfflinePlayer, type OfflineSave } from './HostOffline';
 import HostOnline, { isOnlineSave, ONLINE_KEY, type OnlineSave } from './HostOnline';
@@ -15,6 +16,7 @@ type Session = { mode: 'online'; save: OnlineSave } | { mode: 'offline'; save: O
 function Setup({ uid, onStart }: { uid: string | null; onStart: (session: Session) => void }) {
   const [mode, setMode] = useState<PartyMode | null>(null);
   const [rounds, setRounds] = useState<number>(ROUND_CHOICES[1]);
+  const [autoplay, setAutoplay] = useState(loadAutoplay);
   const [name, setName] = useState('');
   const [players, setPlayers] = useState<OfflinePlayer[]>([]);
   const [busy, setBusy] = useState(false);
@@ -38,9 +40,10 @@ function Setup({ uid, onStart }: { uid: string | null; onStart: (session: Sessio
       const nick = cleanName(name);
       if (nick) await joinRoom(code, uid, nick, AVATARS[Math.floor(Math.random() * AVATARS.length)] ?? '🎤');
       remember();
+      saveAutoplay(autoplay);
       onStart({
         mode: 'online',
-        save: { code, total: effectiveRounds, rounds: [], index: 0, phase: 'lobby', scores: {}, plays: Boolean(nick), tags: usesTags ? tags : [] },
+        save: { code, total: effectiveRounds, rounds: [], index: 0, phase: 'lobby', scores: {}, plays: Boolean(nick), tags: usesTags ? tags : [], autoplay },
       });
     } catch {
       setError('Non riesco a creare la stanza. Riprova tra poco.');
@@ -119,6 +122,12 @@ function Setup({ uid, onStart }: { uid: string | null; onStart: (session: Sessio
       <div className="mt-8 flex flex-col gap-7">
         {tagPicker}
         {roundsPicker}
+        {mode === 'online' && (
+          <label className="flex cursor-pointer items-center justify-center gap-3">
+            <input type="checkbox" className="h-5 w-5 accent-brand" checked={autoplay} onChange={(e) => setAutoplay(e.target.checked)} />
+            Autoplay: dopo {AUTOPLAY_SECONDS} secondi parte la canzone successiva
+          </label>
+        )}
         {mode === 'online' ? (
           <label className="flex flex-col gap-2">
             <span className="text-sm font-semibold tracking-widest text-line uppercase">Giochi anche tu? (facoltativo)</span>
