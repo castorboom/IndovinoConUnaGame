@@ -1,82 +1,225 @@
-# Suoni da produrre
+# Suoni da produrre con Suno
 
-Elenco dei suoni per «L'Indovino con Una!», sito e app Android TV. Nessuno è ancora nel gioco: questo è il brief per produrli.
+Elenco dei suoni per «L'Indovino con Una!», sito e app Android TV, con i prompt pronti da incollare in Suno. I prompt sono in inglese e descrivono solo il suono, senza nomi di artisti o di canzoni.
 
-**Per cominciare bastano gli 8 suoni con priorità 1.** Gli altri si aggiungono dopo.
+**Per cominciare bastano i 7 effetti con priorità 1.** Le musiche di attesa e classifica finale ci sono già, in `OST/`.
+
+## Prima di generare: i diritti
+
+Il progetto è open source, quindi chiunque potrà scaricare i file.
+
+- Secondo il [centro assistenza di Suno](https://help.suno.com/en/articles/2416769), i brani creati **con un abbonamento Pro o Premier attivo** sono di chi li crea e si possono usare anche a scopo commerciale. Quelli del **piano gratuito** restano di Suno e sono solo per uso non commerciale.
+- **Abbonarsi dopo non sistema** i brani già creati col piano gratuito: vanno rigenerati.
+- Conserva per ogni file il link di Suno e la data di creazione.
+
+## Come usare Suno
+
+Suno ha una modalità [Sounds](https://help.suno.com/en/articles/10625537) (in beta) dentro Create, fatta per questo:
+
+1. Apri **Create** e scegli **Sounds**.
+2. Scegli **One Shot** per gli effetti, **Loop** per ciò che si ripete.
+3. Imposta **Key: C major** quando la tabella dice «Do». Imposta i BPM solo dove indicati.
+4. Incolla il prompt. Ogni volta Suno propone due versioni: genera due o tre volte e tieni la migliore.
+
+**Se il risultato non convince:**
+
+| Problema | Aggiungi o cambia |
+|---|---|
+| Troppo lungo | `very short, under half a second, abrupt ending` |
+| Parte in ritardo | `immediate attack, no intro, no silence at the start`, poi taglia l'inizio |
+| Troppo elettronico | `acoustic, real instruments, close-miked` |
+| Sembra un pezzo di canzone | `single isolated sound effect, no melody, no beat` |
+| Compaiono voci | `no vocals, no voices` |
+| Coda troppo lunga | `dry, no reverb` |
+
+Suno non rispetta sempre la durata chiesta: conta su un taglio a mano.
 
 ## La regola più importante
 
-**Mentre suona la canzone da indovinare non deve suonare altro.** Un effetto può coprire proprio la nota che fa riconoscere il brano, e nell'ascolto da 1 secondo lo rovina del tutto. Gli effetti stanno quindi prima dell'ascolto, dopo la rivelazione e nelle attese. Per questo non sono previsti il ticchettio del tempo e il suono «qualcuno ha risposto».
+**Mentre suona la canzone da indovinare non deve suonare altro.** Un effetto può coprire proprio la nota che fa riconoscere il brano. Gli effetti stanno prima dell'ascolto, dopo la rivelazione e nelle attese. Per questo non sono previsti il ticchettio del tempo e il suono «qualcuno ha risposto».
 
-## Stile
+## Stile comune
 
-**Quiz televisivo italiano del sabato sera, suonato da una piccola band.** Caldo, spiritoso, un po' retrò. Non un videogioco e non un'app aziendale.
+**Quiz televisivo italiano del sabato sera, suonato da una piccola band.** Caldo, spiritoso, un po' retrò: non un videogioco e non un'app aziendale.
 
-| Sì | No |
-|---|---|
-| Strumenti veri o credibili: vibrafono, pianoforte, basso, spazzole, schiocchi di dita, fiati corti | Bip elettronici, suoni a 8 bit, synth aggressivi |
-| Attacco netto e coda breve | Riverberi lunghi, rumore di fondo |
-| Ironia gentile quando si sbaglia | Sirene, buzzer violenti, risate registrate |
-| Un motivo ricorrente di 3 o 4 note | Melodie che ricordano canzoni esistenti |
+Perché i suoni sembrino una famiglia, ogni prompt usa gli stessi strumenti (vibrafono, pianoforte, spazzole, fiati con sordina), la stessa tonalità e un suono asciutto. Se scrivi prompt nuovi, chiudili così:
 
-- **Motivo del gioco.** Inventa 3 o 4 note riconoscibili, come una firma. Tornano nella musica d'attesa, nella rivelazione e nella vittoria: è quello che fa sembrare i suoni una famiglia sola.
-- **Tonalità.** Resta su una sola, per esempio Do maggiore, con poche note per suono: ogni effetto può capitare vicino a una canzone in qualunque tonalità.
-- **Timbri.** Si ascolta da casse TV e da telefoni: niente che viva solo nei bassi sotto i 150 Hz, e niente acuti taglienti.
+```text
+1960s Italian TV quiz show style, small live lounge band, warm, playful, dry, close-miked, no vocals
+```
 
-## Priorità 1: i suoni essenziali
+## Priorità 1: gli effetti essenziali
 
-| File | Quando | Durata | Come deve essere |
-|---|---|---|---|
-| `attesa` | Sala d'attesa, mentre entrano i giocatori | 60–120 s, in loop | Groove leggero con basso, spazzole e vibrafono, 95–110 bpm. Solo strumentale, con spazio per parlarci sopra. Contiene il motivo |
-| `entra` | Un giocatore entra nella stanza | 0,3–0,5 s | «Plin» allegro di vibrafono. Se ne entrano dieci di fila non deve stancare |
-| `via` | Inizia la partita | 1–1,5 s | Rullata breve e colpo di fiati: «si comincia!». Finisce secco, perché subito dopo parte la canzone |
-| `rivela` | Compare la risposta esatta | 0,8–1,2 s | «Ta-dà» piccolo, con il motivo. Si sente a ogni canzone: soddisfacente ma discreto |
-| `giusta` | La risposta era giusta | 0,5–0,8 s | Due o tre note che salgono, luminose |
-| `sbagliata` | La risposta era sbagliata | 0,5–0,8 s | Due note che scendono, buffe: un «uo-uo» di trombone con sordina. Deve far sorridere, non umiliare |
-| `tempo-scaduto` | Nessuna risposta in tempo | 0,6–1 s | Un gong piccolo o un campanello da hotel. Neutro, diverso da `sbagliata` |
-| `vittoria` | Classifica finale, si annuncia il vincitore | 3–5 s | Il momento più grande: fanfara con il motivo completo e un finale netto |
+### `entra`: un giocatore entra nella stanza
+One Shot · Do · 0,3–0,5 s
+
+```text
+Single cheerful vibraphone ding, two quick rising notes, soft mallets, warm and friendly, immediate attack, very short, dry, isolated sound effect, 1960s Italian TV quiz show style, no vocals
+```
+
+### `via`: inizia la partita
+One Shot · Do · 1–1,5 s. Deve finire secco: subito dopo parte la canzone.
+
+```text
+Short snare drum roll into one bright brass section stab, game show start, energetic and playful, abrupt ending with no tail, dry, about one second, small live lounge band, 1960s Italian TV quiz show style, no vocals
+```
+
+### `rivela`: compare la risposta esatta
+One Shot · Do · 0,8–1,2 s. Si sente a ogni canzone: meglio discreto.
+
+```text
+Small elegant ta-da reveal, vibraphone and muted brass playing a short two-chord resolution, satisfying but understated, about one second, dry, 1960s Italian TV quiz show style, no vocals
+```
+
+### `giusta`: risposta giusta
+One Shot · Do · 0,5–0,8 s
+
+```text
+Correct answer chime, three quick ascending vibraphone notes in a major key, bright, happy, clean attack, very short, dry, isolated sound effect, 1960s Italian TV quiz show style, no vocals
+```
+
+### `sbagliata`: risposta sbagliata
+One Shot · 0,5–0,8 s. Deve far sorridere, non umiliare.
+
+```text
+Funny wrong answer sound, muted trombone wah-wah, two short descending notes, comedic and gentle, not harsh, very short, dry, isolated sound effect, 1960s Italian TV quiz show style, no vocals
+```
+
+### `tempo-scaduto`: nessuna risposta in tempo
+One Shot · 0,6–1 s. Va riconosciuto rispetto a `sbagliata`.
+
+```text
+Single small brass gong hit, time is up, neutral and round, soft mallet, short natural decay under one second, dry, isolated sound effect, no melody, no vocals
+```
+
+### `vittoria`: si annuncia il vincitore
+One Shot · Do · 3–5 s. È il momento più grande; poi parte la musica della classifica finale.
+
+```text
+Triumphant winner fanfare, brass section with vibraphone, piano and cymbal swell, joyful rising phrase ending on one big final chord, three to four seconds, clean ending, small live lounge band, 1960s Italian TV quiz show style, no vocals
+```
 
 ## Priorità 2: danno ritmo
 
-| File | Quando | Durata | Come deve essere |
-|---|---|---|---|
-| `prossima` | Si passa alla canzone successiva | 0,3–0,5 s | Un fruscio morbido, come una pagina o un disco che gira. Finisce prima che parta la canzone |
-| `classifica` | Le righe della classifica si muovono | 0,6–1 s | Scivolata veloce di vibrafono verso l'alto |
-| `serie` | Serie di risposte giuste di fila | 0,6–0,9 s | Come `giusta`, ma più ricca. Meglio tre versioni che salgono: `serie-2`, `serie-3`, `serie-4` |
-| `suspense` | Prima di annunciare il vincitore | 2–3 s | Rullo di tamburo che cresce e si ferma di colpo, per attaccarsi a `vittoria` |
-| `allunga` | In presenza: si concede un ascolto più lungo | 0,2–0,4 s | Un «tic-tic» di legno che sale. Finisce prima dell'ascolto |
-| `punto` | In presenza: si assegna il punto a qualcuno | 0,4–0,6 s | Campanella da bancone, una sola |
+### `prossima`: si passa alla canzone successiva
+One Shot · 0,3–0,5 s
+
+```text
+Soft short whoosh, like a vinyl record being flipped, light paper texture, smooth, immediate attack, very short, dry, isolated transition sound effect, no melody, no vocals
+```
+
+### `classifica`: le righe della classifica si muovono
+One Shot · Do · 0,6–1 s
+
+```text
+Fast ascending vibraphone glissando, light and sparkling, under one second, soft mallets, dry, isolated sound effect, 1960s Italian TV quiz show style, no vocals
+```
+
+### `serie-2`, `serie-3`, `serie-4`: risposte giuste di fila
+One Shot · Do · 0,6–0,9 s. Per le tre versioni cambia solo `three` in `four` e poi in `five`.
+
+```text
+Winning streak chime, three quick ascending vibraphone notes with a light finger snap and brushed cymbal, excited, bright, under one second, dry, isolated sound effect, 1960s Italian TV quiz show style, no vocals
+```
+
+### `suspense`: prima di annunciare il vincitore
+One Shot · 2–3 s. Si attacca a `vittoria`.
+
+```text
+Snare drum roll building suspense, starts quiet and grows louder, stops suddenly with complete silence, two to three seconds, dry, no cymbal at the end, no melody, no vocals
+```
+
+### `allunga`: in presenza, si concede un ascolto più lungo
+One Shot · 0,2–0,4 s
+
+```text
+Two quick wood block clicks, second one higher, tick-tick, crisp, very short, dry, isolated sound effect, no melody, no vocals
+```
+
+### `punto`: in presenza, si assegna il punto
+One Shot · 0,4–0,6 s
+
+```text
+Single hotel desk bell ding, clear and cheerful, one hit only, short decay, close-miked, dry, isolated sound effect, no melody, no vocals
+```
 
 ## Priorità 3: rifiniture
 
-| File | Quando | Durata | Come deve essere |
-|---|---|---|---|
-| `tocco` | Si sceglie una risposta sul telefono | 0,05–0,1 s | Uno schiocco di dita morbido. Accompagna la vibrazione |
-| `esce` | Un giocatore esce o viene rimosso | 0,3–0,4 s | `entra` al contrario: due note che scendono, più piano |
-| `collegato` | Una TV si collega come Schermo | 0,5–0,8 s | Accordo breve, rassicurante |
-| `errore` | Connessione persa | 0,4–0,6 s | Due note basse e morbide: attira l'attenzione senza allarmare |
-| `classica-vinta` | Gioco classico: canzone indovinata | 1–1,5 s | Parente di `vittoria`, in piccolo |
-| `classica-persa` | Gioco classico: tentativi finiti | 1–1,5 s | Parente di `sbagliata`, con un finale affettuoso |
-| `sigla` | Apertura dell'app sulla TV | 1,5–2 s | Il motivo, da solo. È il logo sonoro del gioco |
+### `tocco`: si sceglie una risposta sul telefono
+One Shot · 0,05–0,1 s
+
+```text
+Single soft finger snap, very short, close-miked, dry, immediate attack, isolated sound effect, no music, no vocals
+```
+
+### `esce`: un giocatore esce
+One Shot · Do · 0,3–0,4 s
+
+```text
+Two quick descending vibraphone notes, soft and quiet, gentle goodbye, very short, dry, isolated sound effect, 1960s Italian TV quiz show style, no vocals
+```
+
+### `collegato`: una TV si collega come Schermo
+One Shot · Do · 0,5–0,8 s
+
+```text
+Short reassuring electric piano and vibraphone chord, device connected, warm, soft attack, under one second, dry, isolated sound effect, no vocals
+```
+
+### `errore`: connessione persa
+One Shot · 0,4–0,6 s
+
+```text
+Two low soft marimba notes, descending, gentle warning, calm and not alarming, very short, dry, isolated sound effect, no vocals
+```
+
+### `classica-vinta`: gioco classico, canzone indovinata
+One Shot · Do · 1–1,5 s
+
+```text
+Short happy victory jingle, vibraphone and muted brass, quick rising phrase with one final chord, about one second, dry, small live lounge band, 1960s Italian TV quiz show style, no vocals
+```
+
+### `classica-persa`: gioco classico, tentativi finiti
+One Shot · Do · 1–1,5 s
+
+```text
+Short comedic losing jingle, muted trombone sliding down, then one soft friendly piano chord, affectionate, about one second, dry, 1960s Italian TV quiz show style, no vocals
+```
+
+### `sigla`: apertura dell'app sulla TV
+One Shot · Do · 1,5–2 s. È il logo sonoro del gioco.
+
+```text
+Sonic logo, four memorable vibraphone notes with finger snaps and upright bass, ends on a warm chord, catchy and simple, two seconds, dry, 1960s Italian TV quiz show style, no vocals
+```
 
 Per muoversi nei menu della TV non serve nulla: il box ha già il suo clic.
 
-## Dove si sentiranno
+## Altre musiche di sottofondo
 
-- **TV o Regia**, cioè il dispositivo da cui esce la musica: tutti i suoni di gruppo.
-- **Telefono di chi gioca:** al massimo `tocco`, `giusta` e `sbagliata`, e meglio spenti di serie. Dieci telefoni che suonano insieme in salotto fanno confusione, e c'è già la vibrazione.
-- Ci sarà un comando per spegnere musica d'attesa ed effetti.
+Il gioco sceglie a caso tra i brani disponibili, al 65% del volume delle canzoni. Per aggiungerne altri usa la creazione normale di brani, in modalità **Instrumental**, e punta a 1–2 minuti.
+
+**Attesa**
+
+```text
+Instrumental lounge groove, 1960s Italian TV quiz show waiting room, upright bass, brushed drums, vibraphone, finger snaps, light Hammond organ, 104 BPM, C major, relaxed and playful, sparse arrangement with room for conversation, steady energy, no build-up, no vocals
+```
+
+**Classifica finale**
+
+```text
+Instrumental celebratory big band swing, 1960s Italian TV variety show finale, bright brass, vibraphone, walking bass, lively drums, 128 BPM, C major, joyful and elegant, steady energy suitable for background, no vocals
+```
+
+Evita introduzioni lente e finali sfumati: il brano si ripete.
 
 ## Come consegnarli
 
-- **Formato:** WAV, 48 kHz, 24 bit. La conversione in M4A (AAC) per il gioco la facciamo noi. Meglio non partire da un MP3.
-- **Canali:** stereo per `attesa`, `vittoria` e `sigla`. Per gli altri basta il mono.
-- **Bordi:** nessun silenzio all'inizio, altrimenti il suono arriva in ritardo. Alla fine lascia spegnere la coda.
-- **Volume:** picchi non oltre −3 dBTP.
-  - `attesa` intorno a −23 LUFS: deve restare sotto le voci.
-  - Effetti a un livello simile tra loro, con `tocco` ed `entra` un po' più piano e `vittoria` un po' più forte.
-- **Loop di `attesa`:** deve ripartire senza stacco, quindi niente dissolvenza finale. Conviene tagliarla a un numero intero di battute.
-- **Nomi:** quelli della colonna «File», in minuscolo, per esempio `giusta.wav`. Per più versioni: `giusta-1.wav`, `giusta-2.wav`.
+- **Formato:** scarica in **WAV** se il tuo piano lo permette, altrimenti nella qualità più alta. Alla conversione pensiamo noi. I file attuali in `OST/` finiscono in `.m4a` ma contengono audio Opus: prima di usarli sul sito vanno convertiti, per sicurezza su iPhone.
+- **Bordi:** taglia il silenzio all'inizio, altrimenti il suono arriva in ritardo. Alla fine lascia spegnere la coda.
+- **Volume:** picchi non oltre −3 dBTP, effetti a un livello simile tra loro, con `tocco` ed `entra` un po' più piano e `vittoria` un po' più forte.
+- **Nomi:** quelli dei titoli qui sopra, in minuscolo, per esempio `giusta.wav`. Per più versioni: `giusta-1.wav`, `giusta-2.wav`.
 
 ### Prova prima di consegnare
 
@@ -84,13 +227,7 @@ Per muoversi nei menu della TV non serve nulla: il box ha già il suo clic.
 2. Ripeti `rivela` e `giusta` quindici volte di fila: se stancano, accorciali o abbassali.
 3. Metti `via` e `prossima` subito prima di una canzone: l'inizio deve restare pulito.
 
-## Diritti
+## Dove si sentiranno
 
-Il progetto è open source, quindi i file saranno scaricabili da chiunque. Vanno bene:
-
-- suoni creati da te, anche con strumenti virtuali la cui licenza consente di distribuire il risultato;
-- materiale **CC0**, oppure **CC BY** indicando autore e link.
-
-Non vanno bene le licenze «royalty free» che vietano di ridistribuire il file, le CC con clausola NC o ND, e i campioni presi da canzoni o programmi TV. Se usi un generatore con IA, controlla che il piano che usi conceda uso e ridistribuzione.
-
-Per ogni suono non tuo annota **nome, autore, link e licenza**: finiranno nella pagina delle licenze.
+- **TV o Regia**, cioè il dispositivo da cui esce la musica: tutti i suoni di gruppo.
+- **Telefono di chi gioca:** al massimo `tocco`, `giusta` e `sbagliata`, e meglio spenti di serie. Dieci telefoni che suonano insieme in salotto fanno confusione, e c'è già la vibrazione.

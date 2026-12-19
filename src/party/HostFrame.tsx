@@ -3,6 +3,8 @@ import { Modal } from '../components/Modal';
 import { CastIcon, CloseIcon, ExpandIcon } from '../components/icons';
 import { readJSON, writeJSON } from '../lib/storage';
 import type { ScreenSnapshot } from './logic';
+import type { MusicSwitch } from './music';
+import { MusicButton } from './MusicButton';
 import { toggleFullscreen } from './Screen';
 import { isBrave, type ScreenPublisher } from './screenLink';
 import { ScreenHeader } from './ScreenView';
@@ -141,12 +143,15 @@ export function HostFrame({
   snap,
   wide,
   projector,
+  music,
   onClose,
   children,
 }: {
   snap: ScreenSnapshot;
   wide: boolean;
   projector: ProjectorProps;
+  /** Comando della musica di sottofondo, se esce da questo dispositivo. */
+  music: MusicSwitch;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -154,6 +159,7 @@ export function HostFrame({
   return (
     <div className={`flex min-h-full flex-col ${wide ? 'p-[4vmin]' : 'mx-auto max-w-2xl p-4'}`}>
       <ScreenHeader snap={wide ? snap : null}>
+        {!projector.screenAudio && <MusicButton music={music} />}
         <button type="button" className="icon-btn" aria-label="Proietta sulla TV" onClick={() => setOpen(true)}>
           <CastIcon />
         </button>

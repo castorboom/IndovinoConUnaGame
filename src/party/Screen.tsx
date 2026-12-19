@@ -4,6 +4,8 @@ import { navigate } from '../lib/router';
 import { useScreenAudio } from './audio';
 import { firebaseConfigured } from './firebase';
 import { cleanCode, CODE_LENGTH } from './logic';
+import { musicFor, useMusic } from './music';
+import { MusicButton } from './MusicButton';
 import { signIn } from './room';
 import { useScreenSnapshot } from './screenLink';
 import { useWakeLock } from './useWakeLock';
@@ -38,6 +40,7 @@ export default function Screen({ initialCode }: { initialCode: string }) {
 
   const snap = useScreenSnapshot(signedIn ? code : null);
   const audio = useScreenAudio(snap?.audio, snap?.screenAudio === true);
+  const music = useMusic(snap?.screenAudio ? musicFor(snap.phase) : null);
   useWakeLock(snap !== null);
 
   const submit = (e: FormEvent) => {
@@ -48,6 +51,7 @@ export default function Screen({ initialCode }: { initialCode: string }) {
   return (
     <div className="flex min-h-full flex-col p-[4vmin]">
       <ScreenHeader snap={snap}>
+        {snap?.screenAudio && <MusicButton music={music} />}
         <button type="button" className="icon-btn" aria-label="Schermo intero" onClick={toggleFullscreen}>
           <ExpandIcon />
         </button>
