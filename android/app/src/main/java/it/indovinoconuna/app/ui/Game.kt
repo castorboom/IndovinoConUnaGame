@@ -62,7 +62,7 @@ internal fun dimmed(color: Color, surface: Color): Color {
  * Carta risposta A–D: la lettera resta sempre visibile, così chi non distingue i colori gioca leggendola.
  * [label] è «Artista – Titolo». Con [dealKey] la carta arriva distribuita a ogni nuovo valore.
  * Su Correct il distintivo prende da sé la spunta.
- * [compact] la rimpicciolisce sulla TV: nei risultati il titolo giusto è già grande accanto alla copertina.
+ * [compact] la rimpicciolisce: nei risultati il titolo giusto è già grande accanto alla copertina.
  * Con [onClick] null e [keepFocus] la carta, sulla TV, tiene il fuoco ma non fa nulla.
  */
 @Composable
@@ -81,6 +81,7 @@ fun AnswerCard(
     val dims = Ind.dims
     val tv = LocalWindow.current.isTv
     val small = compact && tv
+    val tight = compact && !tv
     val motion = LocalMotion.current
     val shape = RoundedCornerShape(dims.answerRadius)
     val slot = index.coerceIn(0, 3)
@@ -140,20 +141,20 @@ fun AnswerCard(
                 },
                 shape,
             )
-            .heightIn(min = if (small) 64.dp else dims.answerMinH)
-            .padding(horizontal = if (small) 16.dp else dims.answerPadH, vertical = if (small) 10.dp else dims.answerPadV),
+            .heightIn(min = if (small) 64.dp else if (tight) 48.dp else dims.answerMinH)
+            .padding(horizontal = if (small) 16.dp else dims.answerPadH, vertical = if (small) 10.dp else if (tight) 6.dp else dims.answerPadV),
         horizontalArrangement = Arrangement.spacedBy(if (small) 14.dp else if (tv) 23.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(if (small) 40.dp else dims.answerDisc).drawBehind {
+            Modifier.size(if (small) 40.dp else if (tight) 32.dp else dims.answerDisc).drawBehind {
                 drawCircle(lerp(Color.White, contentOff, faded.value))
             },
             contentAlignment = Alignment.Center,
         ) {
             IndText(
                 LETTERS[slot],
-                Ind.type.points.copy(fontSize = if (small) 24.sp else if (tv) 28.sp else 18.sp, fontWeight = FontWeight.ExtraBold),
+                Ind.type.points.copy(fontSize = if (small) 24.sp else if (tv) 28.sp else if (tight) 16.sp else dims.answerDisc.value.sp * .45f, fontWeight = FontWeight.ExtraBold),
                 color = Color(0xFF1A1405),
             )
         }
@@ -284,18 +285,12 @@ private fun BoardRow(row: ScreenPlayer, showDelta: Boolean, me: Boolean, modifie
             maxLines = 1,
         )
         Avatar(row.name, row.avatar)
-        Row(
+        BoardName(
             Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            name = { modifier ->
+                IndText(row.name, nameStyle(tv), modifier, color = content, maxLines = if (tv) 1 else 2, fit = !tv)
+            },
         ) {
-            IndText(
-                row.name,
-                nameStyle(tv),
-                Modifier.weight(1f, fill = false),
-                color = content,
-                maxLines = if (tv) 1 else 2,
-            )
             if (showDelta && row.streak > 1) {
                 IndText(
                     "Serie ×${row.streak}",
@@ -309,21 +304,52 @@ private fun BoardRow(row: ScreenPlayer, showDelta: Boolean, me: Boolean, modifie
                 )
             }
         }
-        CounterText(row.score, Ind.type.points, color = content)
-        if (showDelta && row.delta > 0) {
-            IndText(
-                "+${row.delta}",
-                Ind.type.points.copy(fontSize = if (tv) 24.sp else 13.sp),
-                color = if (first) content else colors.acqua,
-                maxLines = 1,
-            )
+        val delta = @Composable {
+            if (showDelta && row.delta > 0) {
+                IndText(
+                    "+${row.delta}",
+                    Ind.type.points.copy(fontSize = if (tv) 24.sp else 13.sp),
+                    color = if (first) content else colors.acqua,
+                    maxLines = 1,
+                )
+            }
+        }
+        if (LocalWindow.current.form == FormFactor.Phone) {
+            // Uno sotto l'altro: su un telefono la larghezza serve al nome.
+            Column(horizontalAlignment = Alignment.End) {
+                CounterText(row.score, Ind.type.points, color = content)
+                delta()
+            }
+        } else {
+            CounterText(row.score, Ind.type.points, color = content)
+            delta()
         }
     }
 }
 
 @Composable
 private fun nameStyle(tv: Boolean): TextStyle =
-    Ind.type.body.copy(fontWeight = FontWeight.Bold, fontSize = if (tv) 29.sp else 17.sp)
+    Ind.type.body.copy(fontWeight = FontWeight.Bold).let { if (tv) it.copy(fontSize = 29.sp) else it }
+
+/** Su un telefono la serie va sotto il nome: accanto non gli lascerebbe posto. */
+@Composable
+private fun BoardName(modifier: Modifier, name: @Composable (Modifier) -> Unit, badge: @Composable () -> Unit) {
+    if (LocalWindow.current.form == FormFactor.Phone) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            name(Modifier)
+            badge()
+        }
+    } else {
+        Row(
+            modifier,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            name(Modifier.weight(1f, fill = false))
+            badge()
+        }
+    }
+}
 
 /** Rivelazione del brano: la copertina gira come una carta, poi salgono titolo e artista. */
 @Composable
@@ -334,7 +360,7 @@ fun RevealCard(title: String, artist: String, artwork: String?, modifier: Modifi
     val song = "$title\u0000$artist"
     Row(
         modifier,
-        horizontalArrangement = Arrangement.spacedBy(if (tv) 36.dp else 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (tv) 36.dp else if (LocalWindow.current.form == FormFactor.Phone) 16.dp else 24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.animFlip(song).clip(RoundedCornerShape(dims.answerRadius)).shine(song)) {
@@ -347,6 +373,7 @@ fun RevealCard(title: String, artist: String, artwork: String?, modifier: Modifi
                 Ind.type.displayM.copy(fontWeight = FontWeight.ExtraBold),
                 Modifier.animRise(song, 2),
                 maxLines = if (tv) 2 else Int.MAX_VALUE,
+                fit = !tv,
             )
             IndText(
                 artist,

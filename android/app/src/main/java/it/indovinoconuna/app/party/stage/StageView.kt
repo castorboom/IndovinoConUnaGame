@@ -1,5 +1,6 @@
 package it.indovinoconuna.app.party.stage
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -26,14 +26,18 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import it.indovinoconuna.app.LocalAppGraph
@@ -45,6 +49,7 @@ import it.indovinoconuna.app.core.party.STEPS
 import it.indovinoconuna.app.core.party.stepPoints
 import it.indovinoconuna.app.core.party.stepSeconds
 import it.indovinoconuna.app.ui.Equalizer
+import it.indovinoconuna.app.ui.FormFactor
 import it.indovinoconuna.app.ui.GameLogo
 import it.indovinoconuna.app.ui.Ind
 import it.indovinoconuna.app.ui.IndText
@@ -75,19 +80,27 @@ fun StageView(
 ) {
     val tv = LocalWindow.current.isTv
     val online = snap.mode == PartyMode.Online
+    // room è l'altezza visibile: sul touch serve a riempire la pagina e a dare al QR la misura giusta.
+    val page = @Composable { room: Dp ->
+        val reveal = snap.reveal
+        when {
+            snap.phase == Phase.Lobby -> if (online) OnlineLobby(snap, onKick, room) else OfflineLobby(snap)
+            snap.phase == Phase.Question ->
+                if (online) OnlineQuestion(snap, elapsed, onPick, picked, room) else OfflineQuestion(snap, elapsed)
+            snap.phase == Phase.Reveal && reveal != null -> RevealStage(snap, reveal)
+            snap.phase == Phase.Final -> FinalStage(snap.players)
+            else -> IndText("In attesa…", Ind.type.title, color = Ind.colors.inkMuted)
+        }
+    }
     Box(modifier.fillMaxSize()) {
-        Box(
-            Modifier.fillMaxSize().then(if (tv) Modifier else Modifier.verticalScroll(rememberScrollState())),
-            contentAlignment = Alignment.Center,
-        ) {
-            val reveal = snap.reveal
-            when {
-                snap.phase == Phase.Lobby -> if (online) OnlineLobby(snap, onKick) else OfflineLobby(snap)
-                snap.phase == Phase.Question ->
-                    if (online) OnlineQuestion(snap, elapsed, onPick, picked) else OfflineQuestion(snap, elapsed)
-                snap.phase == Phase.Reveal && reveal != null -> RevealStage(snap, reveal)
-                snap.phase == Phase.Final -> FinalStage(snap.players)
-                else -> IndText("In attesa…", Ind.type.title, color = Ind.colors.inkMuted)
+        if (tv) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { page(Dp.Unspecified) }
+        } else {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val room = maxHeight
+                // A ogni fase si riparte dall'alto.
+                val scroll = rememberSaveable(snap.phase, snap.round, saver = ScrollState.Saver) { ScrollState(0) }
+                Box(Modifier.fillMaxSize().verticalScroll(scroll), contentAlignment = Alignment.Center) { page(room) }
             }
         }
         if (snap.phase == Phase.Final) Confetti(Modifier.matchParentSize())
@@ -113,11 +126,28 @@ private fun Panes(firstWeight: Float, first: @Composable ColumnScope.() -> Unit,
 }
 
 @Composable
-private fun OnlineLobby(snap: ScreenSnapshot, onKick: ((String) -> Unit)?) {
-    val tv = LocalWindow.current.isTv
+private fun OnlineLobby(snap: ScreenSnapshot, onKick: ((String) -> Unit)?, room: Dp) {
+    val window = LocalWindow.current
+    val tv = window.isTv
     val colors = Ind.colors
     val config = LocalAppGraph.current.config
     val code = snap.code.orEmpty()
+    val link = "${config.publicUrl}/party/play/$code"
+    if (window.compact) {
+        // Su un telefono in orizzontale il QR prende tutta l'altezza e il codice gli sta accanto.
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(24.dp), Alignment.Top) {
+            if (code.isNotEmpty()) QrCode(link, Modifier.height(room.coerceIn(140.dp, 240.dp)))
+            Column(Modifier.weight(1f), Arrangement.spacedBy(Ind.dims.gap)) {
+                IndText("Inquadra il QR oppure vai su ${config.publicHost}/party", Ind.type.body, color = colors.inkMuted)
+                if (code.isNotEmpty()) RoomCodeTiles(code)
+                PlayersTitle(snap)
+                LobbyPlayers(snap.players, onKick = onKick)
+            }
+        }
+        return
+    }
+    // Sul touch quanto basta perché sotto il QR restino in vista il codice e il titolo dei giocatori.
+    val qr = if (window.landscape) (room - 260.dp).coerceIn(180.dp, 400.dp) else (room * .42f).coerceIn(160.dp, 380.dp)
     Panes(
         firstWeight = if (tv) .45f else .7f,
         first = {
@@ -132,8 +162,8 @@ private fun OnlineLobby(snap: ScreenSnapshot, onKick: ((String) -> Unit)?) {
                     val space = Modifier.padding(top = if (tv) 20.dp else 12.dp)
                     // Se i comandi della Regia tolgono altezza è il QR a stringersi, non il codice a uscire.
                     QrCode(
-                        "${config.publicUrl}/party/play/$code",
-                        if (tv) Modifier.weight(1f, fill = false).then(space).heightIn(max = 380.dp) else space.height(220.dp),
+                        link,
+                        if (tv) Modifier.weight(1f, fill = false).then(space).heightIn(max = 380.dp) else space.height(qr),
                     )
                     Caps("Codice", Modifier.padding(top = if (tv) 24.dp else 16.dp, bottom = 12.dp))
                     RoomCodeTiles(code)
@@ -141,13 +171,19 @@ private fun OnlineLobby(snap: ScreenSnapshot, onKick: ((String) -> Unit)?) {
             }
         },
         second = {
-            Row(Modifier.semantics(mergeDescendants = true) { heading() }, Arrangement.spacedBy(if (tv) 14.dp else 8.dp)) {
-                IndText("Giocatori", Ind.type.displayM)
-                IndText("(${snap.players.size})", Ind.type.displayM, color = colors.inkMuted)
-            }
+            PlayersTitle(snap)
             LobbyPlayers(snap.players, onKick = onKick)
         },
     )
+}
+
+@Composable
+private fun PlayersTitle(snap: ScreenSnapshot) {
+    val space = if (LocalWindow.current.isTv) 14.dp else 8.dp
+    Row(Modifier.semantics(mergeDescendants = true) { heading() }, Arrangement.spacedBy(space)) {
+        IndText("Giocatori", Ind.type.displayM)
+        IndText("(${snap.players.size})", Ind.type.displayM, color = Ind.colors.inkMuted)
+    }
 }
 
 @Composable
@@ -172,7 +208,7 @@ private fun OfflineLobby(snap: ScreenSnapshot) {
             "Ascoltate il frammento e dite il titolo ad alta voce: prima indovinate, più punti fate. A ogni tentativo il " +
                 "brano si allunga.",
             Ind.type.bodyL,
-            Modifier.widthIn(max = if (tv) 1100.dp else 560.dp),
+            Modifier.widthIn(max = if (tv) 1100.dp else 680.dp),
             color = Ind.colors.inkMuted,
             textAlign = TextAlign.Center,
         )
@@ -184,14 +220,36 @@ private fun OfflineLobby(snap: ScreenSnapshot) {
 private fun Heading(snap: ScreenSnapshot) = Caps("Round ${snap.round + 1} / ${snap.total}")
 
 @Composable
-private fun OnlineQuestion(snap: ScreenSnapshot, elapsed: () -> Float, onPick: ((Int) -> Unit)?, picked: Int?) {
-    val tv = LocalWindow.current.isTv
+private fun OnlineQuestion(
+    snap: ScreenSnapshot,
+    elapsed: () -> Float,
+    onPick: ((Int) -> Unit)?,
+    picked: Int?,
+    room: Dp,
+) {
+    val window = LocalWindow.current
+    val tv = window.isTv
     val time = rememberElapsed(snap.round, running = true, elapsed)
-    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(Ind.dims.gap)) {
+    // Su un telefono basso si stringono le carte, poi spariscono punti ed equalizzatore: conta vedere tutte le risposte.
+    val scale = LocalDensity.current.fontScale
+    val tight = window.narrow && room < TIGHT_ROOM * scale
+    val short = window.narrow && room < SHORT_ROOM * scale
+    Column(
+        if (tv) Modifier.fillMaxSize() else Modifier.fillMaxWidth().heightIn(min = room),
+        // Sul touch le risposte stanno in fondo, sotto il pollice, e il resto si distribuisce sopra.
+        if (tv) Arrangement.spacedBy(Ind.dims.gap) else Arrangement.SpaceBetween,
+    ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
                 Heading(snap)
-                IndText("Che canzone è?", Ind.type.displayM)
+                // Su un telefono in verticale un corpo in meno, per stare su una riga accanto al timer.
+                IndText("Che canzone è?", if (window.narrow) Ind.type.displayM * .82f else Ind.type.displayM)
+            }
+            if (window.compact) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Points(time)
+                    Answered(snap, Ind.type.label)
+                }
             }
             RoundTimer(time)
         }
@@ -208,25 +266,53 @@ private fun OnlineQuestion(snap: ScreenSnapshot, elapsed: () -> Float, onPick: (
                     }
                 }
             }
+        } else if (window.compact) {
+            Spacer(Modifier.height(4.dp))
         } else {
-            Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-                Listening(snap, time, Modifier.height(56.dp))
+            val phone = window.form == FormFactor.Phone
+            Column(
+                Modifier.fillMaxWidth().padding(vertical = if (phone) 4.dp else Ind.dims.gap),
+                Arrangement.spacedBy(if (phone) 4.dp else 12.dp),
+                Alignment.CenterHorizontally,
+            ) {
+                if (short) {
+                    // Resta solo quanti hanno risposto.
+                } else if (phone || room < 680.dp) {
+                    // Su una riga sola: devono restare in vista tutte e quattro le risposte.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Equalizer(playing = snap.audio?.playing != false, Modifier.height(if (phone) 40.dp else 56.dp))
+                        Points(time)
+                    }
+                } else {
+                    Equalizer(playing = snap.audio?.playing != false, Modifier.height(96.dp))
+                    Points(time)
+                }
+                Answered(snap, Ind.type.bodyL)
             }
         }
-        snap.options?.let { OptionsGrid(it, picked = picked, onPick = onPick, dealKey = snap.round) }
+        snap.options?.let { OptionsGrid(it, picked = picked, onPick = onPick, dealKey = snap.round, tight = tight) }
     }
 }
 
 /** Sotto questa altezza equalizzatore, punti e risposte arrivate stanno su una riga sola. */
 private val LISTENING_HEIGHT = 190.dp
 
+/** Altezze sotto cui, su un telefono in verticale, la domanda va stretta per stare tutta in vista. */
+private val TIGHT_ROOM = 540.dp
+private val SHORT_ROOM = 450.dp
+
 @Composable
 private fun Listening(snap: ScreenSnapshot, time: State<Float>, modifier: Modifier) {
     Equalizer(playing = snap.audio?.playing != false, modifier)
-    LivePoints(time)
+    Points(time)
+    Answered(snap, Ind.type.bodyL)
+}
+
+@Composable
+private fun Answered(snap: ScreenSnapshot, style: TextStyle) {
     IndText(
         "${snap.answered ?: 0}/${snap.players.size} hanno risposto",
-        Ind.type.bodyL.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+        style.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
         Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         color = Ind.colors.inkMuted,
         maxLines = 1,
@@ -241,14 +327,15 @@ private fun RoundTimer(time: State<Float>) {
 }
 
 @Composable
-private fun LivePoints(time: State<Float>) {
+private fun Points(time: State<Float>) {
     val step = if (LocalMotion.current == MotionLevel.Full) .1f else .25f
+    val window = LocalWindow.current
     val value by remember(time, step) { derivedStateOf { livePoints(time.value, step) } }
     IndText(
         "$value",
         Ind.type.displayL,
         // Larghezza fissa: il cambio di cifre non deve far ricalcolare la pagina.
-        Modifier.width(if (LocalWindow.current.isTv) 360.dp else 220.dp),
+        Modifier.width(if (window.isTv) 360.dp else if (window.form == FormFactor.Phone) 160.dp else 240.dp),
         color = Ind.colors.acqua,
         maxLines = 1,
         textAlign = TextAlign.Center,
@@ -320,6 +407,7 @@ private fun RevealStage(snap: ScreenSnapshot, reveal: Reveal) {
                     Ind.type.displayM.copy(fontWeight = FontWeight.ExtraBold),
                     Modifier.padding(top = if (tv) 24.dp else 8.dp).animStamp(delayMs = 700),
                     color = if (reveal.winner != null) Ind.colors.acqua else Ind.colors.inkMuted,
+                    fit = !tv,
                 )
             }
         },
@@ -342,14 +430,19 @@ fun StageHeader(
     val tv = window.isTv
     Row(
         modifier.fillMaxWidth().padding(bottom = Ind.dims.gap),
-        Arrangement.spacedBy(if (tv) 24.dp else 12.dp),
+        Arrangement.spacedBy(if (tv) 24.dp else if (window.form == FormFactor.Phone) 4.dp else 12.dp),
         Alignment.CenterVertically,
     ) {
-        GameLogo(Modifier.width(if (tv) 190.dp else 106.dp))
-        Spacer(Modifier.weight(1f))
+        if (tv) {
+            GameLogo(Modifier.width(190.dp))
+            Spacer(Modifier.weight(1f))
+        } else {
+            // Su un telefono, con codice e tre comandi, è il logo a stringersi.
+            Box(Modifier.weight(1f)) { GameLogo(Modifier.widthIn(max = if (window.form == FormFactor.Phone) 106.dp else 150.dp)) }
+        }
         val code = snap?.code
         if (code != null && snap.mode == PartyMode.Online && snap.phase != Phase.Lobby) {
-            val style = Ind.type.caps.copy(fontSize = if (tv) 24.sp else 13.sp)
+            val style = if (tv) Ind.type.caps.copy(fontSize = 24.sp) else Ind.type.caps
             Row(
                 Modifier
                     .semantics(mergeDescendants = true) {}
@@ -358,8 +451,8 @@ fun StageHeader(
                     .padding(horizontal = if (tv) 22.dp else 12.dp, vertical = if (tv) 10.dp else 6.dp),
                 Arrangement.spacedBy(if (tv) 12.dp else 6.dp),
             ) {
-                // Su un telefono in verticale non c'è posto per l'indirizzo.
-                if (tv || window.landscape) {
+                // Su un telefono non c'è posto per l'indirizzo.
+                if (tv || window.form == FormFactor.Tablet) {
                     IndText("${LocalAppGraph.current.config.publicHost}/party ·".uppercase(), style, maxLines = 1)
                 }
                 IndText(code, style, color = colors.acqua, maxLines = 1)
@@ -368,3 +461,5 @@ fun StageHeader(
         actions()
     }
 }
+
+private operator fun TextStyle.times(k: Float): TextStyle = copy(fontSize = fontSize * k, lineHeight = lineHeight * k)

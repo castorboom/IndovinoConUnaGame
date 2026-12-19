@@ -81,12 +81,15 @@ internal class ExoMusicPlayer(private val context: Context) : MusicPlayer {
     }
 }
 
+/** Musica di sottofondo di una pagina: [available] quando qui ce n'è una da sentire. */
+class MusicSwitch(val available: Boolean, val on: Boolean, val toggle: () -> Unit)
+
 /**
  * Suona [music] finché la schermata è in primo piano. Restituisce il comando per spegnerla e riaccenderla:
  * la scelta resta memorizzata.
  */
 @Composable
-fun backgroundMusic(music: Music?): () -> Unit {
+fun rememberMusic(music: Music?): MusicSwitch {
     val graph = LocalAppGraph.current
     val player = remember(graph) { graph.newMusicPlayer() }
     DisposableEffect(player) { onDispose { player.release() } }
@@ -96,7 +99,7 @@ fun backgroundMusic(music: Music?): () -> Unit {
     var off by remember(graph) { mutableStateOf(graph.store.read<Boolean>(MUSIC_OFF_KEY) ?: false) }
     val now = music.takeIf { visible && !off }
     LaunchedEffect(player, now) { player.play(now) }
-    return {
+    return MusicSwitch(music != null, !off) {
         off = !off
         graph.store.write(MUSIC_OFF_KEY, off)
     }

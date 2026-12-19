@@ -69,9 +69,10 @@ fun IndTextField(
     maxLength: Int = 80,
     imeAction: ImeAction = ImeAction.Done,
     onImeAction: () -> Unit = {},
+    showLabel: Boolean = true,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (LocalWindow.current.isTv) 16.dp else 8.dp)) {
-        if (label.isNotEmpty()) IndText(label, Ind.type.label)
+        if (showLabel && label.isNotEmpty()) IndText(label, Ind.type.label)
         if (LocalWindow.current.isTv) {
             TvField(value, { onValueChange(clip(it, maxLength)) }, label, placeholder, imeAction, onImeAction)
         } else {

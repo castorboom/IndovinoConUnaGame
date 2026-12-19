@@ -37,6 +37,27 @@ class DeviceTest {
     }
 
     @Test
+    fun `le forme delle pagine sul touch`() {
+        val phone = windowInfo(false, 1080, 2220, 3f)
+        assertTrue(phone.narrow && !phone.compact && !phone.wide)
+        val lying = windowInfo(false, 2220, 1080, 3f)
+        assertTrue(lying.compact && !lying.narrow && !lying.wide)
+        val tablet = windowInfo(false, 1280, 800, 1f)
+        assertTrue(tablet.wide && !tablet.compact && !tablet.narrow)
+        val tv = windowInfo(true, 1920, 1080, 1f)
+        assertFalse(tv.wide || tv.compact || tv.narrow)
+    }
+
+    @Test
+    fun `con i caratteri ingranditi i titoli crescono poco e i testi no`() {
+        assertEquals(TvType, indType(FormFactor.Tv, 2f))
+        assertEquals(PhoneType, indType(FormFactor.Phone, 1f))
+        val big = indType(FormFactor.Phone, 1.3f)
+        assertEquals(PhoneType.body, big.body)
+        assertEquals(PhoneType.displayL.fontSize.value * 1.15f, big.displayL.fontSize.value * 1.3f, .01f)
+    }
+
+    @Test
     fun `livello di animazione`() {
         val gb = 1_000_000_000L
         assertEquals(MotionLevel.Reduced, motionLevel(0f, lowRam = true, tv = true, totalRam = gb))

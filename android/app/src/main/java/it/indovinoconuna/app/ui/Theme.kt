@@ -31,6 +31,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 val LocalWindow: ProvidableCompositionLocal<WindowInfo> = staticCompositionLocalOf { error("IndTheme mancante") }
 val LocalMotion: ProvidableCompositionLocal<MotionLevel> = staticCompositionLocalOf { MotionLevel.Full }
 private val LocalColors = staticCompositionLocalOf { Palco }
+private val LocalType = staticCompositionLocalOf { TvType }
+private val LocalDims = staticCompositionLocalOf { TvDims }
 
 object Ind {
     val colors: IndColors
@@ -38,10 +40,10 @@ object Ind {
         get() = LocalColors.current
     val type: IndType
         @Composable @ReadOnlyComposable
-        get() = if (LocalWindow.current.isTv) TvType else TouchType
+        get() = LocalType.current
     val dims: IndDims
         @Composable @ReadOnlyComposable
-        get() = if (LocalWindow.current.isTv) TvDims else TouchDims
+        get() = LocalDims.current
 }
 
 /** Riconosce il dispositivo e prepara misure, colori e livello di animazione. [motion] lo forza (prove). */
@@ -59,6 +61,7 @@ fun IndTheme(motion: MotionLevel? = null, content: @Composable () -> Unit) {
         if (tv) Density(tvDensity(widthPx, heightPx), fontScale = 1f) else system
     }
     val window = remember(tv, widthPx, heightPx, density) { windowInfo(tv, widthPx, heightPx, density.density) }
+    val type = remember(window.form, density.fontScale) { indType(window.form, density.fontScale) }
 
     var detected by remember(tv) { mutableStateOf(context.detectMotion(tv)) }
     // L'utente può cambiare le animazioni di sistema e poi tornare nell'app.
@@ -84,6 +87,8 @@ fun IndTheme(motion: MotionLevel? = null, content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalDensity provides density,
         LocalWindow provides window,
+        LocalType provides type,
+        LocalDims provides indDims(window),
         LocalMotion provides level,
         LocalBringIntoViewSpec provides bringIntoView,
         content = content,

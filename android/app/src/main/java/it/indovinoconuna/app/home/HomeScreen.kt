@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import it.indovinoconuna.app.LocalAppGraph
 import it.indovinoconuna.app.nav.AppNavigator
 import it.indovinoconuna.app.nav.Route
+import it.indovinoconuna.app.party.join.NearbyGames
 import it.indovinoconuna.app.ui.GameLogo
 import it.indovinoconuna.app.ui.Ind
 import it.indovinoconuna.app.ui.IndIcons
@@ -47,6 +48,8 @@ fun HomeScreen(nav: AppNavigator) {
     fun open(entry: HomeEntry) {
         last = entry
         when (entry) {
+            HomeEntry.Solo -> nav.open(Route.Classic)
+            HomeEntry.Play -> nav.open(Route.PartyPlay())
             HomeEntry.Screen -> nav.open(Route.PartyScreen())
             HomeEntry.Host -> nav.open(Route.PartyHost)
             HomeEntry.Licenses -> nav.open(Route.Licenses)
@@ -57,45 +60,76 @@ fun HomeScreen(nav: AppNavigator) {
     @Composable
     fun Modifier.startHere(entry: HomeEntry): Modifier = if (entry == start) initialFocus(Unit) else this
 
-    // Sulla TV tutto sta in una schermata, centrato.
-    IndScreen(scroll = !tv, maxWidth = if (tv) 1500.dp else dims.contentMax) {
-        Column(
-            Modifier.fillMaxWidth().then(if (tv) Modifier.weight(1f) else Modifier),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(dims.gap, Alignment.CenterVertically),
-        ) {
-            GameLogo()
-            IndText("Modalità Party", Ind.type.displayM, Modifier.semantics { heading() }, textAlign = TextAlign.Center)
+    val cards = homeCards(tv)
+    val footer = @Composable {
+        if (!online) {
             IndText(
-                "Uno schermo condiviso fa ascoltare la canzone, tutti rispondono dal proprio dispositivo. " +
-                    "Vince chi la riconosce per primo!",
+                if (tv) {
+                    "Server di gioco non configurato: è disponibile solo la modalità in presenza."
+                } else {
+                    "Server di gioco non configurato: puoi giocare da solo oppure ospitare una partita in presenza."
+                },
                 Ind.type.body,
-                Modifier.widthIn(max = 1000.dp),
                 color = Ind.colors.inkMuted,
                 textAlign = TextAlign.Center,
             )
-            val cards = homeCards(tv)
-            if (tv) {
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(dims.gapLarge)) {
+            IndTextButton("Informazioni", { open(HomeEntry.About) }, Modifier.startHere(HomeEntry.About))
+            IndTextButton("Licenze", { open(HomeEntry.Licenses) }, Modifier.startHere(HomeEntry.Licenses))
+        }
+    }
+    if (tv) {
+        // Tutto in una schermata, centrato.
+        IndScreen(scroll = false, maxWidth = 1500.dp) {
+            Column(
+                Modifier.fillMaxWidth().weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(dims.gap, Alignment.CenterVertically),
+            ) {
+                GameLogo()
+                IndText("Modalità Party", Ind.type.displayM, Modifier.semantics { heading() }, textAlign = TextAlign.Center)
+                IndText(
+                    "Uno schermo condiviso fa ascoltare la canzone, tutti rispondono dal proprio dispositivo. " +
+                        "Vince chi la riconosce per primo!",
+                    Ind.type.body,
+                    Modifier.widthIn(max = 1000.dp),
+                    color = Ind.colors.inkMuted,
+                    textAlign = TextAlign.Center,
+                )
                 Row(
                     Modifier.padding(vertical = dims.gap).height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(dims.gapLarge),
                 ) {
                     cards.forEach { EntryCard(it, online, ::open, Modifier.weight(1f).fillMaxHeight().startHere(it)) }
                 }
-            } else {
-                cards.forEach { EntryCard(it, online, ::open, Modifier.fillMaxWidth()) }
+                footer()
             }
-            if (!online) {
+        }
+    } else {
+        // Due per riga appena c'è posto: tablet, e telefoni in orizzontale.
+        val columns = if (LocalWindow.current.widthDp >= 600) 2 else 1
+        IndScreen(maxWidth = if (columns == 2) 960.dp else dims.contentMax, centered = true) {
+            Column(
+                Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(dims.gap),
+            ) {
+                GameLogo()
                 IndText(
-                    "Server di gioco non configurato: è disponibile solo la modalità in presenza.",
+                    "Indovina i più grandi successi italiani.",
                     Ind.type.body,
                     color = Ind.colors.inkMuted,
                     textAlign = TextAlign.Center,
                 )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(dims.gapLarge)) {
-                IndTextButton("Informazioni", { open(HomeEntry.About) }, Modifier.startHere(HomeEntry.About))
-                IndTextButton("Licenze", { open(HomeEntry.Licenses) }, Modifier.startHere(HomeEntry.Licenses))
+                // Chi è nella stessa stanza della partita entra con un tocco, senza cercare il codice.
+                if (online) NearbyGames({ nav.open(Route.PartyPlay(it)) }, Modifier.fillMaxWidth())
+                cards.chunked(columns).forEach { row ->
+                    Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(dims.gap)) {
+                        row.forEach { EntryCard(it, online, ::open, Modifier.weight(1f).fillMaxHeight()) }
+                    }
+                }
+                footer()
             }
         }
     }
@@ -104,24 +138,43 @@ fun HomeScreen(nav: AppNavigator) {
 
 @Composable
 private fun EntryCard(entry: HomeEntry, online: Boolean, onOpen: (HomeEntry) -> Unit, modifier: Modifier) {
-    if (entry == HomeEntry.Host) {
-        NavCard(
+    val colors = Ind.colors
+    val enabled = homeEnabled(entry, online)
+    when (entry) {
+        HomeEntry.Solo -> NavCard(
+            "Gioca da solo",
+            "Sei ascolti, sempre più lunghi, per riconoscere la canzone.",
+            IndIcons.Note,
+            { onOpen(entry) },
+            modifier,
+            // Il colore pieno è delle partite vicine, che devono saltare all'occhio.
+            container = colors.acquaSoft,
+        )
+        HomeEntry.Play -> NavCard(
+            "Partecipa",
+            "Inserisci il codice che vedi sullo schermo o inquadra il QR.",
+            IndIcons.Phone,
+            { onOpen(entry) },
+            modifier,
+            container = colors.violaSoft,
+            enabled = enabled,
+        )
+        HomeEntry.Host -> NavCard(
             "Ospita una partita",
             "Online a risposta multipla, oppure in presenza con te come presentatore.",
             IndIcons.Tv,
             { onOpen(entry) },
             modifier,
-            container = Ind.colors.corallo,
-            content = Ind.colors.onCorallo,
+            container = colors.corallo,
+            content = colors.onCorallo,
         )
-    } else {
-        NavCard(
+        else -> NavCard(
             "Schermo",
             "La vista per il pubblico: il gioco in grande, comandato dalla Regia col codice della stanza.",
             IndIcons.Cast,
             { onOpen(entry) },
             modifier,
-            enabled = online,
+            enabled = enabled,
         )
     }
 }

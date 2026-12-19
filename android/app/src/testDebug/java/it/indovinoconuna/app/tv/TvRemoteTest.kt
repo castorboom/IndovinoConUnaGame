@@ -101,6 +101,8 @@ class TvRemoteTest : TvTest() {
         graph.online(Phase.Lobby, 3)
         host()
         assertFocus("Inizia la partita")
+        // I comandi del touch qui non ci sono: la musica si spegne col tasto play/pausa.
+        assertTrue(labels().none { "musica di sottofondo" in it || it == "Collega uno Schermo" })
         assertEquals(Music.Waiting, graph.music)
         press(KEYCODE_MEDIA_PLAY_PAUSE)
         assertNull(graph.music)

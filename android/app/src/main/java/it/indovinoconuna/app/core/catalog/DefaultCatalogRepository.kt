@@ -40,11 +40,13 @@ class DefaultCatalogRepository(
 
     override suspend fun prepareRounds(total: Int, tags: List<String>, onProgress: (done: Int, all: Int) -> Unit): List<Round> {
         val catalog = published.load()
+        val tagsOf = catalog?.tracks.orEmpty().associate { it.track.id to it.tags }
+        val known = { track: Track -> tagsOf[track.id].orEmpty() }
         if (catalog != null) {
             // Col catalogo pubblicato è tutto già in memoria: niente richieste a iTunes.
             val rounds = withContext(work) {
                 val pools = tagPools(catalog, tags)
-                if (pools.isEmpty()) null else buildRounds(shuffle(pools), total, extra = catalog.tracks.map { it.track })
+                if (pools.isEmpty()) null else buildRounds(shuffle(pools), total, extra = catalog.tracks.map { it.track }, tags = known)
             }
             if (rounds != null) return rounds
         }
@@ -63,7 +65,7 @@ class DefaultCatalogRepository(
             onProgress(i + 1, artists.size)
         }
         return try {
-            withContext(work) { buildRounds(pools, total) }
+            withContext(work) { buildRounds(pools, total, tags = known) }
         } catch (e: CatalogException) {
             throw failure ?: e
         }

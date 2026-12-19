@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +31,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -55,10 +57,14 @@ import it.indovinoconuna.app.ui.initialFocus
 private const val COLLAPSED = 12
 private const val TV_ROWS = 2
 
-/** Colonne da almeno 200 unità sulla TV (5 nella larghezza normale di una pagina), 3 o 4 sul touch. */
+/**
+ * Colonne da almeno 200 unità sulla TV (5 nella larghezza normale di una pagina), 3 o 4 sul touch.
+ * [windowDp] è la larghezza della finestra a caratteri normali: con quelli ingranditi ci stanno meno parole.
+ */
 internal fun albumColumns(tv: Boolean, windowDp: Int, width: Float, gap: Float): Int = when {
     tv -> ((width + gap) / (200 + gap)).toInt().coerceIn(3, 7)
     windowDp >= 600 -> 4
+    windowDp < 300 -> 2
     else -> 3
 }
 
@@ -114,7 +120,7 @@ fun TagPicker(
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val gap = cardGap()
-            val columns = albumColumns(tv, window.widthDp, maxWidth.value, gap.value)
+            val columns = albumColumns(tv, (window.widthDp / LocalDensity.current.fontScale).toInt(), maxWidth.value, gap.value)
             val cell = (maxWidth - gap * (columns - 1)) / columns
             val full = (if (tv) columns * TV_ROWS else COLLAPSED) - 1
             val more = index.tags.size > full
@@ -283,6 +289,15 @@ private fun RowScope.RoundChip(text: String, label: String, on: Boolean, enabled
 private fun RoundDialog(selected: Int, max: Int, onSelect: (Int) -> Unit, onDismiss: () -> Unit) {
     var n by rememberSaveable { mutableIntStateOf(selected.coerceIn(MIN_ROUNDS, max)) }
     IndDialog("Quante canzoni?", onDismiss) {
+        val tv = LocalWindow.current.isTv
+        if (!tv) {
+            IndText(
+                "$n",
+                Ind.type.displayL,
+                Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                textAlign = TextAlign.Center,
+            )
+        }
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Ind.dims.gap),
@@ -290,7 +305,9 @@ private fun RoundDialog(selected: Int, max: Int, onSelect: (Int) -> Unit, onDism
         ) {
             // I tasti non si spengono ai limiti: spegnendosi perderebbero il fuoco.
             listOf(-5, -1, 0, 1, 5).forEach { step ->
-                if (step == 0) {
+                if (!tv) {
+                    if (step != 0) StepKey(step, Modifier.weight(1f)) { n = (n + step).coerceIn(MIN_ROUNDS, max) }
+                } else if (step == 0) {
                     IndText(
                         "$n",
                         Ind.type.displayL,
@@ -310,5 +327,24 @@ private fun RoundDialog(selected: Int, max: Int, onSelect: (Int) -> Unit, onDism
         }
         IndText("Da $MIN_ROUNDS a $max", Ind.type.body, Modifier.fillMaxWidth(), color = Ind.colors.inkMuted, textAlign = TextAlign.Center)
         IndButton("Fatto", { onSelect(n); onDismiss() }, Modifier.fillMaxWidth(), large = true)
+    }
+}
+
+/** Sul touch il numero sta sopra e i tasti si dividono la riga: cinque cose insieme su un telefono non ci stanno. */
+@Composable
+private fun StepKey(step: Int, modifier: Modifier, onClick: () -> Unit) {
+    val colors = Ind.colors
+    val dims = Ind.dims
+    val shape = RoundedCornerShape(dims.buttonRadius)
+    Box(
+        modifier
+            .indClickable(shape, onClick = onClick)
+            .semantics { contentDescription = if (step > 0) "Aggiungi $step" else "Togli ${-step}" }
+            .background(colors.surfaceHigh, shape)
+            .border(dims.border, colors.lineStrong, shape)
+            .heightIn(min = dims.tapMin + 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        IndText(if (step > 0) "+$step" else "−${-step}", Ind.type.title, maxLines = 1)
     }
 }

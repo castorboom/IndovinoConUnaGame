@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,13 +27,18 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 
 enum class ButtonKind { Brand, Party, Muted }
 
@@ -43,14 +50,42 @@ fun IndText(
     color: Color = Ind.colors.ink,
     maxLines: Int = Int.MAX_VALUE,
     textAlign: TextAlign? = null,
+    fit: Boolean = false,
 ) {
+    // L'interlinea in proporzione: rimpicciolendo il corpo le righe non devono allontanarsi.
+    val sized = if (fit) style.copy(lineHeight = (style.lineHeight.value / style.fontSize.value).em) else style
     BasicText(
         text = text,
         modifier = modifier,
-        style = if (textAlign == null) style.copy(color = color) else style.copy(color = color, textAlign = textAlign),
+        style = if (textAlign == null) sized.copy(color = color) else sized.copy(color = color, textAlign = textAlign),
         overflow = TextOverflow.Ellipsis,
         maxLines = maxLines,
+        autoSize = if (fit) WholeWords(style.fontSize) else null,
     )
+}
+
+/**
+ * Rimpicciolisce il testo, fino a circa metà, finché nessuna parola va a capo a metà o resta fuori:
+ * titoli e nomi non li scegliamo noi. Se non basta lascia il corpo pieno. Non usarlo dentro IntrinsicSize.
+ */
+internal data class WholeWords(private val size: TextUnit) : TextAutoSize {
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+        for (step in 0..6) {
+            val candidate = size * (1 - .08f * step)
+            if (!performLayout(constraints, text, candidate).spoilsWords()) return candidate
+        }
+        return size
+    }
+}
+
+/** Una parola spezzata fra due righe, o un testo che finisce coi puntini. */
+internal fun TextLayoutResult.spoilsWords(): Boolean {
+    val text = layoutInput.text
+    return (0 until lineCount).any { line ->
+        val end = getLineEnd(line)
+        isLineEllipsized(line) ||
+            (end in 1 until text.length && !text[end - 1].isWhitespace() && text[end - 1] !in "-–/" && !text[end].isWhitespace())
+    }
 }
 
 /** Icona decorativa: il nome, se serve, lo dice il controllo che la contiene. */
@@ -206,7 +241,7 @@ fun NavCard(
             .alpha(if (enabled) 1f else .4f)
             .background(container, shape)
             .border(if (neutral) dims.border / 2 else 0.dp, if (neutral) colors.lineStrong else Color.Transparent, shape)
-            .padding(if (tv) 36.dp else 20.dp),
+            .padding(if (tv) 36.dp else 16.dp),
         horizontalArrangement = Arrangement.spacedBy(if (tv) 28.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

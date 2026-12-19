@@ -6,14 +6,19 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
@@ -43,6 +48,7 @@ import androidx.compose.ui.window.DialogWindowProvider
  * Cornice di ogni schermata: sfondo, margini (bordi del telefono o overscan della TV), tastiera.
  * [onBack] gestisce anche il tasto Indietro; un BackHandler dentro [content] ha la precedenza.
  * La freccia compare solo sul touch: sulla TV c'è il tasto del telecomando.
+ * [centered], solo sul touch: una pagina corta sta a metà altezza invece che in cima (serve [scroll]).
  */
 @Composable
 fun IndScreen(
@@ -50,30 +56,49 @@ fun IndScreen(
     onBack: (() -> Unit)? = null,
     scroll: Boolean = true,
     maxWidth: Dp = Ind.dims.contentMax,
+    centered: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val dims = Ind.dims
     val tv = LocalWindow.current.isTv
     BackHandler(enabled = onBack != null) { onBack?.invoke() }
-    Box(
-        modifier
-            .fillMaxSize()
-            .background(Ind.colors.surface)
-            .windowInsetsPadding(if (tv) WindowInsets.ime else WindowInsets.safeDrawing),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Column(
-            Modifier
-                // Il margine sta dentro lo scorrimento: il contenuto può sfumare fino al bordo
-                // e l'anello del fuoco non viene tagliato.
-                .then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier.fillMaxHeight())
-                .padding(horizontal = dims.screenPadH, vertical = dims.screenPadV)
-                .widthIn(max = maxWidth)
-                .fillMaxWidth(),
-        ) {
-            if (onBack != null && !tv) IndIconButton(IndIcons.Back, "Indietro", onBack)
-            content()
+    val frame = modifier
+        .fillMaxSize()
+        .background(Ind.colors.surface)
+        .windowInsetsPadding(if (tv) WindowInsets.ime else WindowInsets.safeDrawing)
+    if (centered && !tv) {
+        BoxWithConstraints(frame, contentAlignment = Alignment.TopCenter) {
+            Page(onBack, scroll, maxWidth) {
+                val used = dims.screenPadV * 2 + if (onBack != null) dims.tapMin * 2 else 0.dp
+                Column(
+                    Modifier.fillMaxWidth().heightIn(min = (this@BoxWithConstraints.maxHeight - used).coerceAtLeast(0.dp)),
+                    verticalArrangement = Arrangement.Center,
+                    content = content,
+                )
+            }
         }
+    } else {
+        Box(frame, contentAlignment = Alignment.TopCenter) { Page(onBack, scroll, maxWidth, content) }
+    }
+}
+
+@Composable
+private fun Page(onBack: (() -> Unit)?, scroll: Boolean, maxWidth: Dp, content: @Composable ColumnScope.() -> Unit) {
+    val dims = Ind.dims
+    Column(
+        Modifier
+            // Il margine sta dentro lo scorrimento: il contenuto può sfumare fino al bordo
+            // e l'anello del fuoco non viene tagliato.
+            .then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier.fillMaxHeight())
+            .padding(horizontal = dims.screenPadH, vertical = dims.screenPadV)
+            .widthIn(max = maxWidth)
+            .fillMaxWidth(),
+    ) {
+        if (onBack != null && !LocalWindow.current.isTv) {
+            // Spostata di quanto l'icona sta dentro il suo tasto: la punta cade a filo del testo.
+            IndIconButton(IndIcons.Back, "Indietro", onBack, Modifier.offset(x = -(dims.tapMin - dims.icon) / 2))
+        }
+        content()
     }
 }
 
@@ -141,14 +166,17 @@ fun IndDialog(title: String, onDismiss: () -> Unit, content: @Composable ColumnS
 @Composable
 fun ConfirmDialog(message: String, confirmLabel: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val dims = Ind.dims
+    val tv = LocalWindow.current.isTv
     DialogFrame(message, onDismiss) {
         IndText(message, Ind.type.bodyL, Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
         Row(
-            Modifier.fillMaxWidth().padding(top = dims.gap),
+            // Se una scritta va a capo i due bottoni restano alti uguali.
+            Modifier.fillMaxWidth().padding(top = dims.gap).then(if (tv) Modifier else Modifier.height(IntrinsicSize.Max)),
             horizontalArrangement = Arrangement.spacedBy(dims.gap),
         ) {
-            IndButton("Annulla", onDismiss, Modifier.weight(1f).initialFocus(Unit), kind = ButtonKind.Muted)
-            IndButton(confirmLabel, onConfirm, Modifier.weight(1f), kind = ButtonKind.Party)
+            val size = Modifier.weight(1f).then(if (tv) Modifier else Modifier.fillMaxHeight())
+            IndButton("Annulla", onDismiss, size.initialFocus(Unit), kind = ButtonKind.Muted)
+            IndButton(confirmLabel, onConfirm, size, kind = ButtonKind.Party)
         }
     }
 }

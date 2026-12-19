@@ -45,6 +45,7 @@ object IndIcons {
     )
     val Square by icon("Square", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z")
     val Note by icon("Note", circle(5.5, 17.5, 2.5), circle(17.5, 15.5, 2.5), "M8 17V5l12-2v12")
+    val NoteOff by icon("NoteOff", circle(5.5, 17.5, 2.5), circle(17.5, 15.5, 2.5), "M8 17V5l12-2v12", "M3 3L21 21")
     val Volume by icon(
         "Volume",
         "M11 5L6 9L2 9L2 15L6 15L11 19Z",

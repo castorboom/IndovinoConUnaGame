@@ -2,12 +2,23 @@
 
 App nativa (Kotlin e Jetpack Compose), un solo modulo `:app`, da Android 6 in su. Usa le stesse stanze del sito: TV, telefoni e browser giocano insieme.
 
-Per ora è fatta per **Google TV e i box Android TV**, dove esiste solo il Party:
+Su **Google TV e i box Android TV** esiste solo il Party, tutto col telecomando:
 
 - **Schermo**: la vista per il pubblico, collegata col codice della stanza.
-- **Ospita una partita**: la Regia, online o in presenza, tutta col telecomando.
+- **Ospita una partita**: la Regia, online o in presenza.
 
-I giocatori entrano dal telefono, sul sito, inquadrando il QR.
+Su **telefoni e tablet**, in verticale e in orizzontale, ci sono anche:
+
+- **Partecipa**: si entra in una stanza e si risponde. Dopo una chiusura o un riavvio si riprende la partita lasciata a metà.
+- **Gioca da solo**: il gioco classico, con le stesse regole e statistiche del sito. Sulla TV non c'è.
+
+Chi non ha l'app entra dal sito, inquadrando il QR.
+
+## Entrare in fretta in una partita
+
+- **Partite qui vicino.** Durante la sala d'attesa la Regia online (TV, telefono o tablet) annuncia la stanza sulla rete locale con mDNS, servizio `_indovino._tcp`, nome «CODICE dispositivo». I telefoni e i tablet sulla stessa rete la mostrano nella Home e in «Partecipa»: un tocco sceglie la stanza, uno entra. Una stanza che sul server non c'è più non viene mostrata. Le reti per ospiti, che isolano i dispositivi, non danno errori: l'elenco resta vuoto.
+- **Inquadra il QR**, in «Partecipa». Usa lo scanner di Google Play Services, quindi l'app non chiede il permesso della fotocamera; senza Play Services il tasto non compare. Accetta solo i QR del sito o un codice di stanza. Al primo uso lo scanner può doversi scaricare.
+- **Codice** di quattro caratteri, sempre possibile.
 
 ## Preparazione
 
@@ -87,22 +98,29 @@ adb reverse tcp:9099 tcp:9099
 tools/gw.sh :app:assembleDebug -PemulatorHost=127.0.0.1
 ```
 
-Perché un telefono possa entrare dal QR serve anche il sito avviato in locale con gli stessi emulatori, e il suo indirizzo in `-PpublicUrl=`.
+Perché un telefono senza app possa entrare dal QR serve anche il sito avviato in locale con gli stessi emulatori, e il suo indirizzo in `-PpublicUrl=`.
 
 ## Test
 
-I test girano sulla JVM e non toccano la rete. `app/src/testDebug` contiene una TV 1920×1080 finta (Robolectric): `TvRemoteTest` gioca col solo telecomando, `TvShotsTest` disegna le pagine. Per salvarle e guardarle:
+I test girano sulla JVM e non toccano la rete. `app/src/testDebug` contiene dispositivi finti (Robolectric):
+
+- una TV 1920×1080: `TvRemoteTest` gioca col solo telecomando, `TvShotsTest` disegna le pagine;
+- telefoni da 360×640 e 360×740 (anche coi caratteri ingranditi e in orizzontale) e tablet da 800×1280, con barre di sistema e tastiera finte: `TouchFlowTest`, `PlayerTouchTest`, `ClassicTouchTest` e `JoinTest` li usano col dito e cercano testi tagliati e comandi troppo piccoli, `TouchShotsTest` disegna le altre pagine.
+
+Per salvare le pagine e guardarle:
 
 ```bash
 tools/gw.sh :app:testDebugUnitTest --tests "*TvShotsTest" -Pshots=C:/una/cartella
+tools/gw.sh :app:testDebugUnitTest --tests "*.touch.*" --tests "*PlayerTouchTest" -Pshots=C:/una/cartella
 ```
 
-Accanto a ogni immagine c'è un file di testo con l'elemento a fuoco e i testi tagliati o fuori schermo. La prima volta Robolectric scarica Android da Maven Central. Queste prove non dicono nulla su fluidità, audio e telecomandi veri.
+Accanto a ogni immagine c'è un file di testo con l'elemento a fuoco e i testi tagliati o fuori schermo. La prima volta Robolectric scarica Android da Maven Central. Queste prove non dicono nulla su fluidità, audio, telecomandi, fotocamera e rete locale veri.
 
 ## Che cosa manca
 
-- **Giocatore** e **gioco classico** per telefoni e tablet: ci sono solo le pagine segnaposto, senza voci nella Home. Il classico non ci sarà mai sulla TV.
-- **Link diretti**: l'app propone di aprire solo `/party/screen`. `/party/play` va rimesso nel manifest insieme alla schermata del giocatore; per aprirli senza domande serve anche `.well-known/assetlinks.json` sul sito.
+- **Prove su telefoni e tablet veri**: partite vicine fra dispositivi diversi, scansione del QR, vibrazione, tastiera, rotazione, audio, TalkBack. Finora solo test sulla JVM.
+- **Link diretti**: l'app dichiara `/party/play` e `/party/screen`, ma da Android 12 i link si aprono nel browser finché sul sito non c'è `.well-known/assetlinks.json` col pacchetto `it.indovinoconuna.app` e lo SHA-256 del certificato di firma (quello di Play App Signing, se si pubblica su Play). Sulla TV un link `/party/play` porta alla Home.
+- **targetSdk 37**: servirà il permesso `ACCESS_LOCAL_NETWORK`, da chiedere durante l'uso, per le partite vicine.
 - **Pubblicazione**: chiave di firma, account Play, immagini per lo store.
 - **Firebase**: l'app è registrata e usa la propria chiave (`ANDROID_FIREBASE_*` nel `.env`). Resta da limitarla al pacchetto e allo SHA-1 della firma in Google Cloud.
 - **Prove su un box vero**: animazioni, audio, tastiera, margini dello schermo.

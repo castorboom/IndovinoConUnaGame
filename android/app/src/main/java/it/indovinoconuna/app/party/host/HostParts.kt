@@ -32,14 +32,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import it.indovinoconuna.app.core.audio.KeepScreenOn
+import it.indovinoconuna.app.core.audio.MusicSwitch
 import it.indovinoconuna.app.core.catalog.TagIndex
-import it.indovinoconuna.app.core.party.AUTOPLAY_SECONDS
 import it.indovinoconuna.app.core.model.ScreenSnapshot
+import it.indovinoconuna.app.core.party.AUTOPLAY_SECONDS
 import it.indovinoconuna.app.party.music.RoundPicker
 import it.indovinoconuna.app.party.music.TagPicker
 import it.indovinoconuna.app.party.music.maxRounds
 import it.indovinoconuna.app.party.music.roundsHint
 import it.indovinoconuna.app.party.music.tagTitle
+import it.indovinoconuna.app.party.stage.MusicButton
 import it.indovinoconuna.app.party.stage.StageHeader
 import it.indovinoconuna.app.ui.ButtonKind
 import it.indovinoconuna.app.ui.ConfirmDialog
@@ -50,8 +52,8 @@ import it.indovinoconuna.app.ui.IndIcons
 import it.indovinoconuna.app.ui.IndScreen
 import it.indovinoconuna.app.ui.IndSwitchRow
 import it.indovinoconuna.app.ui.IndText
+import it.indovinoconuna.app.ui.IndTextButton
 import it.indovinoconuna.app.ui.LocalWindow
-import it.indovinoconuna.app.ui.Notice
 import it.indovinoconuna.app.ui.initialFocus
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -81,10 +83,10 @@ internal fun ReadyButton(
     )
 }
 
-/** Avviso con un eventuale rimedio. Sulla TV sta su una riga, per non rubare altezza al gioco. */
+/** Avviso con un eventuale rimedio, su una riga sola per non rubare altezza al gioco. */
 @Composable
 internal fun HostNotice(text: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: () -> Unit = {}) {
-    if (!LocalWindow.current.isTv) return Notice(text, modifier, actionLabel, onAction)
+    val tv = LocalWindow.current.isTv
     val colors = Ind.colors
     val shape = RoundedCornerShape(Ind.dims.buttonRadius)
     Row(
@@ -92,17 +94,24 @@ internal fun HostNotice(text: String, modifier: Modifier = Modifier, actionLabel
             .fillMaxWidth()
             .background(colors.coralloSoft, shape)
             .border(Ind.dims.border, colors.errore, shape)
-            .padding(horizontal = Ind.dims.gap, vertical = 12.dp),
+            .padding(horizontal = Ind.dims.gap, vertical = if (tv) 12.dp else 4.dp),
         horizontalArrangement = Arrangement.spacedBy(Ind.dims.gap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IndText(
             text,
-            Ind.type.caption,
-            Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Assertive },
-            maxLines = 3,
+            if (tv) Ind.type.caption else Ind.type.label,
+            Modifier.weight(1f).padding(vertical = if (tv) 0.dp else 8.dp).semantics { liveRegion = LiveRegionMode.Assertive },
+            maxLines = if (tv) 3 else Int.MAX_VALUE,
         )
-        if (actionLabel != null) IndButton(actionLabel, onAction, kind = ButtonKind.Muted)
+        if (actionLabel != null) {
+            if (tv) {
+                IndButton(actionLabel, onAction, kind = ButtonKind.Muted)
+            } else {
+                val narrow = LocalWindow.current.narrow
+                IndTextButton(actionLabel, onAction, if (narrow) Modifier.weight(.7f, fill = false) else Modifier)
+            }
+        }
     }
 }
 
@@ -174,6 +183,7 @@ internal fun HostFrame(
     closeLabel: String,
     onClose: () -> Unit,
     connectDialog: @Composable (onDismiss: () -> Unit) -> Unit,
+    music: MusicSwitch,
     modifier: Modifier = Modifier,
     scroll: Boolean = false,
     maxWidth: Dp = Dp.Infinity,
@@ -215,6 +225,7 @@ internal fun HostFrame(
                     )
                 }
             } else {
+                MusicButton(music)
                 IndIconButton(IndIcons.Cast, "Collega uno Schermo", { connecting = true })
                 IndIconButton(IndIcons.Close, "Chiudi la partita", { closing = true })
             }
@@ -225,7 +236,7 @@ internal fun HostFrame(
     if (closing) ConfirmDialog(closeMessage, closeLabel, onConfirm = onClose, onDismiss = { closing = false })
 }
 
-/** Sulla TV due colonne affiancate, altrimenti una sotto l'altra. */
+/** Sulla TV e sui tablet in orizzontale due colonne affiancate, altrimenti una sotto l'altra. */
 @Composable
 internal fun Panes(
     left: @Composable ColumnScope.() -> Unit,
@@ -234,8 +245,9 @@ internal fun Panes(
     leftWeight: Float = 1f,
 ) {
     val gap = Arrangement.spacedBy(Ind.dims.gapLarge)
-    if (LocalWindow.current.isTv) {
-        Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(64.dp)) {
+    val window = LocalWindow.current
+    if (window.isTv || window.wide) {
+        Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (window.isTv) 64.dp else 40.dp)) {
             Column(Modifier.weight(leftWeight), verticalArrangement = gap, content = left)
             Column(Modifier.weight(1f), verticalArrangement = gap, content = right)
         }
@@ -294,9 +306,15 @@ internal fun MusicForm(
         rest()
     }
     val split = index == null || index.tags.isNotEmpty()
-    if (LocalWindow.current.isTv) {
+    val window = LocalWindow.current
+    if (window.isTv) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(64.dp)) {
             if (split) Column(Modifier.weight(1.7f)) { albums() }
+            Column(Modifier.weight(1f), verticalArrangement = gap, content = side)
+        }
+    } else if (window.wide && split) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
+            Column(Modifier.weight(1.35f)) { albums() }
             Column(Modifier.weight(1f), verticalArrangement = gap, content = side)
         }
     } else {
@@ -307,10 +325,20 @@ internal fun MusicForm(
     }
 }
 
-/** Larghezza per una pagina con gli album: sulla TV serve tutto lo schermo. [index] null = catalogo in arrivo. */
+/**
+ * Larghezza per una pagina con gli album: sulla TV serve tutto lo schermo, su un tablet in orizzontale
+ * gli stanno accanto i comandi. [index] null = catalogo in arrivo.
+ */
 @Composable
-internal fun musicWidth(index: TagIndex?): Dp =
-    if (LocalWindow.current.isTv && (index == null || index.tags.isNotEmpty())) Dp.Infinity else Ind.dims.contentMax
+internal fun musicWidth(index: TagIndex?): Dp {
+    val window = LocalWindow.current
+    return when {
+        index != null && index.tags.isEmpty() -> Ind.dims.contentMax
+        window.isTv -> Dp.Infinity
+        window.wide -> 1160.dp
+        else -> Ind.dims.contentMax
+    }
+}
 
 /** Musica e durata della partita successiva, in una pagina a parte: nella classifica finale non ci starebbero. */
 @Composable

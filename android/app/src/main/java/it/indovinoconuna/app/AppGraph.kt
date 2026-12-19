@@ -16,8 +16,10 @@ import it.indovinoconuna.app.core.catalog.CatalogRepository
 import it.indovinoconuna.app.core.catalog.DefaultCatalogRepository
 import it.indovinoconuna.app.core.catalog.ItunesSource
 import it.indovinoconuna.app.core.catalog.PublishedSource
+import it.indovinoconuna.app.core.nearby.LanNearby
 import it.indovinoconuna.app.core.nearby.Nearby
-import it.indovinoconuna.app.core.nearby.NoNearby
+import it.indovinoconuna.app.core.nearby.NsdMdns
+import it.indovinoconuna.app.core.nearby.deviceLabel
 import it.indovinoconuna.app.core.net.OkHttpJson
 import it.indovinoconuna.app.core.rooms.FirebaseConfig
 import it.indovinoconuna.app.core.rooms.FirebaseRoomRepository
@@ -107,7 +109,12 @@ class DefaultAppGraph(private val context: Context) : AppGraph {
         if (BuildConfig.STATS) HttpStatsReporter(firebase.databaseUrl, http, appScope) else NoStats
     }
 
-    override val nearby: Nearby = NoNearby
+    override val nearby: Nearby by lazy {
+        LanNearby(NsdMdns(context), host = { deviceLabel(context) }) { code ->
+            rooms.signIn()
+            rooms.roomExists(code)
+        }
+    }
 
     override fun now(): Long = System.currentTimeMillis()
 

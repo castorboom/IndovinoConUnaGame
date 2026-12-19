@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import it.indovinoconuna.app.core.catalog.GameTag
 import it.indovinoconuna.app.ui.CoverImage
+import it.indovinoconuna.app.ui.FormFactor
 import it.indovinoconuna.app.ui.Ind
 import it.indovinoconuna.app.ui.IndIcon
 import it.indovinoconuna.app.ui.IndIcons
@@ -84,7 +85,8 @@ private fun AlbumCard(
     val colors = Ind.colors
     val dims = Ind.dims
     val type = Ind.type
-    val tv = LocalWindow.current.isTv
+    val window = LocalWindow.current
+    val tv = window.isTv
     val coverShape = RoundedCornerShape(if (tv) 18.dp else 12.dp)
     val shape = RoundedCornerShape(if (tv) 26.dp else 18.dp)
     val side = width - CARD_PAD * 2
@@ -115,9 +117,9 @@ private fun AlbumCard(
                 }
             }
         }
-        IndText(title, type.label, Modifier.padding(top = 8.dp), maxLines = if (tv) 2 else 1)
-        // Sulla TV i testi sono grandi: brani e anni vanno su due righe, o si taglierebbero.
-        if (tv) {
+        IndText(title, type.label, Modifier.padding(top = 8.dp), maxLines = 2)
+        // Sulla TV i testi sono grandi e sui telefoni le card strette: brani e anni vanno su due righe, o si taglierebbero.
+        if (tv || window.form == FormFactor.Phone) {
             details.forEach { IndText(it, type.caption, color = colors.inkMuted, maxLines = 1) }
         } else {
             IndText(details.joinToString(" · "), type.caption, color = colors.inkMuted, maxLines = 1)
@@ -127,7 +129,7 @@ private fun AlbumCard(
 
 @Composable
 internal fun AllCard(on: Boolean, total: Int, width: Dp, onClick: () -> Unit, modifier: Modifier = Modifier) =
-    AlbumCard(on, width, "Tutti i brani", listOf(songs(total), "tutto il catalogo"), onClick, modifier) { AllCover(it) }
+    AlbumCard(on, width, "Tutti i brani", if (LocalWindow.current.isTv) listOf(songs(total), "tutto il catalogo") else listOf(songs(total)), onClick, modifier) { AllCover(it) }
 
 /** Sulla TV il passaggio all'elenco completo è l'ultima card: un bottone sotto la griglia uscirebbe dallo schermo. */
 @Composable

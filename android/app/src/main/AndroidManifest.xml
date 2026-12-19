@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Per le partite vicine: molti Wi-Fi scartano gli annunci in multicast (mDNS) se nessuna app li chiede. Non mostra richieste.
+         Con targetSdk 37 servirà anche ACCESS_LOCAL_NETWORK, da chiedere durante l'uso; fino a 36 basta INTERNET. -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <!-- Il permesso qui sopra lo renderebbe obbligatorio: i box con la sola rete via cavo non troverebbero più l'app. -->
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
 
     <application
         android:name=".App"
@@ -34,9 +40,15 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="indovinoconuna.it" />
-                <!-- /party/play torna qui insieme alla schermata del giocatore: fino ad allora i QR si aprono nel browser. -->
+                <data android:pathPrefix="/party/play" />
                 <data android:pathPrefix="/party/screen" />
             </intent-filter>
         </activity>
+
+        <!-- Lo scanner dei QR si prepara al primo uso (GmsQrScanner): sulla TV non deve partire mai. -->
+        <provider
+            android:name="com.google.mlkit.common.internal.MlKitInitProvider"
+            android:authorities="${applicationId}.mlkitinitprovider"
+            tools:node="remove" />
     </application>
 </manifest>

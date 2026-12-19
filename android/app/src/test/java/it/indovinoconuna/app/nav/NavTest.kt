@@ -21,7 +21,9 @@ class NavTest {
     }
 
     @Test
-    fun `sulla TV il gioco classico torna alla Home`() {
+    fun `sulla TV il gioco classico e il giocatore tornano alla Home`() {
+        assertEquals(Route.Home, Route.PartyPlay("ABCD").forDevice(isTv = true))
+        assertEquals(Route.PartyPlay("ABCD"), Route.PartyPlay("ABCD").forDevice(isTv = false))
         assertEquals(Route.Home, Route.Classic.forDevice(isTv = true))
         assertEquals(Route.Classic, Route.Classic.forDevice(isTv = false))
         assertEquals(Route.PartyScreen("ABCD"), Route.PartyScreen("ABCD").forDevice(isTv = true))

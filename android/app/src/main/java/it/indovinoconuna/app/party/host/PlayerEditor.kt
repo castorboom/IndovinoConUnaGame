@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -19,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import it.indovinoconuna.app.core.party.MAX_NAME
@@ -30,6 +32,7 @@ import it.indovinoconuna.app.ui.IndIconButton
 import it.indovinoconuna.app.ui.IndIcons
 import it.indovinoconuna.app.ui.IndText
 import it.indovinoconuna.app.ui.IndTextField
+import it.indovinoconuna.app.ui.LocalWindow
 import it.indovinoconuna.app.ui.initialFocus
 
 /** Giocatori o squadre. Con [focusField] sulla TV si parte dal campo del nome. */
@@ -54,16 +57,29 @@ internal fun PlayerEditor(
         }
     }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(dims.gap)) {
+        val tv = LocalWindow.current.isTv
+        val label = "Nome del giocatore o della squadra"
+        // Sul touch l'etichetta sta sopra tutta la riga: solo sopra il campo andrebbe a capo.
+        if (!tv) IndText(label, Ind.type.label, Modifier.clearAndSetSemantics {})
         Row(horizontalArrangement = Arrangement.spacedBy(dims.gap), verticalAlignment = Alignment.Bottom) {
             IndTextField(
                 name,
                 { name = it },
-                "Nome del giocatore o della squadra",
+                label,
                 Modifier.weight(1f).initialFocus(removals, enabled = focusField || removals > 0),
                 maxLength = MAX_NAME,
                 onImeAction = add,
+                showLabel = tv,
             )
-            ReadyButton("Aggiungi", ready, add, kind = ButtonKind.Muted)
+            ReadyButton(
+                "Aggiungi",
+                ready,
+                add,
+                // Alto come il campo.
+                if (tv) Modifier else Modifier.heightIn(min = dims.tapMin + 8.dp),
+                kind = ButtonKind.Muted,
+                large = tv,
+            )
         }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(dims.gap),
@@ -77,7 +93,12 @@ internal fun PlayerEditor(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Avatar(p.name, p.avatar)
-                        IndText(p.name, Ind.type.body.copy(fontWeight = FontWeight.Bold), maxLines = 1)
+                        IndText(
+                            p.name,
+                            Ind.type.body.copy(fontWeight = FontWeight.Bold),
+                            if (tv) Modifier else Modifier.weight(1f, fill = false),
+                            maxLines = 1,
+                        )
                         IndIconButton(
                             IndIcons.Close,
                             "Rimuovi ${p.name}",

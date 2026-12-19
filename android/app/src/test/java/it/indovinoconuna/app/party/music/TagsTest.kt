@@ -103,5 +103,6 @@ class TagsTest {
         assertEquals(7, albumColumns(tv = true, 1920, 1728f, 24f))
         assertEquals(3, albumColumns(tv = false, 411, 379f, 4f))
         assertEquals(4, albumColumns(tv = false, 800, 576f, 4f))
+        assertEquals(2, albumColumns(tv = false, 277, 328f, 4f))
     }
 }

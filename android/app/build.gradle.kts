@@ -112,6 +112,7 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.coroutines.play)
     implementation(libs.zxing.core)
+    implementation(libs.code.scanner)
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)

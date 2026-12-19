@@ -96,11 +96,13 @@ fun AppNavHost(link: Route?, onLinkOpened: () -> Unit) {
     ) {
         composable<Route.Home> { HomeScreen(nav) }
         composable<Route.Classic> {
-            // Ultima difesa: sulla TV il gioco classico non si apre nemmeno da una pila ripristinata.
+            // Ultima difesa: sulla TV queste due pagine non si aprono nemmeno da una pila ripristinata.
             if (isTv) LaunchedEffect(Unit) { nav.home() } else ClassicScreen(nav)
         }
         composable<Route.PartyHost> { HostScreen(nav) }
-        composable<Route.PartyPlay> { PlayerScreen(it.toRoute<Route.PartyPlay>().code, nav) }
+        composable<Route.PartyPlay> {
+            if (isTv) LaunchedEffect(Unit) { nav.home() } else PlayerScreen(it.toRoute<Route.PartyPlay>().code, nav)
+        }
         composable<Route.PartyScreen> { ReceiverScreen(it.toRoute<Route.PartyScreen>().code, nav) }
         composable<Route.Licenses> { LicensesScreen(nav) }
     }

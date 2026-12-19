@@ -31,10 +31,11 @@ import it.indovinoconuna.app.core.text.stableHash
 
 @Composable
 fun GameLogo(modifier: Modifier = Modifier) {
+    val window = LocalWindow.current
     Image(
         painterResource(R.drawable.logo_white),
         contentDescription = "L'Indovino con Una!",
-        modifier.widthIn(max = if (LocalWindow.current.isTv) 440.dp else 256.dp).aspectRatio(900f / 340f),
+        modifier.widthIn(max = if (window.isTv) 440.dp else if (window.compact) 170.dp else 256.dp).aspectRatio(900f / 340f),
     )
 }
 

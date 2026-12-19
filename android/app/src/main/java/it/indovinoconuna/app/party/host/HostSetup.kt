@@ -43,7 +43,7 @@ internal fun HostSetup(model: HostViewModel, uid: String?, nav: AppNavigator) {
 private fun ModeChoice(uid: String?, onMode: (PartyMode) -> Unit, onRetry: () -> Unit, onBack: () -> Unit) {
     val colors = Ind.colors
     val configured = LocalAppGraph.current.config.firebaseConfigured
-    IndScreen(onBack = onBack) {
+    IndScreen(onBack = onBack, centered = true) {
         Column(
             verticalArrangement = Arrangement.spacedBy(Ind.dims.gap),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -104,7 +104,7 @@ private fun GameForm(model: HostViewModel, form: SetupForm, mode: PartyMode) {
                     form.name,
                     { name -> model.edit { it.copy(name = name) } },
                     "Giochi anche tu? (facoltativo)",
-                    placeholder = "Il tuo nome, se vuoi rispondere da qui",
+                    placeholder = if (LocalWindow.current.narrow) "Il tuo nome" else "Il tuo nome, se vuoi rispondere da qui",
                     maxLength = MAX_NAME,
                 )
                 form.error?.let { Notice(it) }

@@ -147,9 +147,10 @@ data class IndType(
     val button: TextStyle,
 )
 
-internal val TouchType = IndType(
-    displayL = style(Unbounded, FontWeight.ExtraBold, 44, 48, -.01f, digits = true),
-    displayM = style(Unbounded, FontWeight.Bold, 30, 36, -.01f, digits = true),
+internal val PhoneType = IndType(
+    // Unbounded è larghissimo: con i corpi del sito «indovinare?» non starebbe su una riga.
+    displayL = style(Unbounded, FontWeight.ExtraBold, 36, 42, -.01f, digits = true),
+    displayM = style(Unbounded, FontWeight.Bold, 26, 32, -.01f, digits = true),
     caps = style(Unbounded, FontWeight.Bold, 14, 18, .06f),
     points = style(Unbounded, FontWeight.Bold, 17, 24, digits = true),
     title = style(Atkinson, FontWeight.Bold, 24, 30),
@@ -160,6 +161,22 @@ internal val TouchType = IndType(
     answerTitle = style(Atkinson, FontWeight.Bold, 19, 24),
     answerArtist = style(Atkinson, FontWeight.Normal, 15, 20),
     button = style(Atkinson, FontWeight.Bold, 17, 20),
+)
+
+/** Un tablet si guarda da più lontano, anche in due o tre. */
+internal val TabletType = IndType(
+    displayL = style(Unbounded, FontWeight.ExtraBold, 54, 60, -.01f, digits = true),
+    displayM = style(Unbounded, FontWeight.Bold, 34, 40, -.01f, digits = true),
+    caps = style(Unbounded, FontWeight.Bold, 16, 20, .06f),
+    points = style(Unbounded, FontWeight.Bold, 20, 26, digits = true),
+    title = style(Atkinson, FontWeight.Bold, 26, 32),
+    bodyL = style(Atkinson, FontWeight.Normal, 22, 30),
+    body = style(Atkinson, FontWeight.Normal, 18, 26),
+    label = style(Atkinson, FontWeight.Bold, 16, 22),
+    caption = style(Atkinson, FontWeight.Normal, 15, 20),
+    answerTitle = style(Atkinson, FontWeight.Bold, 23, 28),
+    answerArtist = style(Atkinson, FontWeight.Normal, 17, 22),
+    button = style(Atkinson, FontWeight.Bold, 18, 22),
 )
 
 /** Sulla TV nessun testo sotto i 24. */
@@ -207,7 +224,35 @@ data class IndDims(
     val dialogMax: Dp,
 )
 
-internal val TouchDims = IndDims(
+/** Oltre questo i titoli non crescono più: sono già grandi, e le parole si spezzerebbero a metà. */
+private const val TITLE_SCALE = 1.15f
+
+/** I corpi del dispositivo. Con i caratteri ingranditi dall'utente crescono i testi, molto meno i titoli. */
+internal fun indType(form: FormFactor, fontScale: Float): IndType {
+    val base = when (form) {
+        FormFactor.Tv -> return TvType
+        FormFactor.Tablet -> TabletType
+        FormFactor.Phone -> PhoneType
+    }
+    if (fontScale <= TITLE_SCALE) return base
+    val k = TITLE_SCALE / fontScale
+    fun TextStyle.held() = copy(fontSize = fontSize * k, lineHeight = lineHeight * k)
+    return base.copy(
+        displayL = base.displayL.held(),
+        displayM = base.displayM.held(),
+        caps = base.caps.held(),
+        points = base.points.held(),
+    )
+}
+
+internal fun indDims(window: WindowInfo): IndDims = when {
+    window.isTv -> TvDims
+    window.compact -> PhoneLandDims
+    window.form == FormFactor.Tablet -> TabletDims
+    else -> PhoneDims
+}
+
+internal val PhoneDims = IndDims(
     screenPadH = 16.dp,
     screenPadV = 16.dp,
     gap = 12.dp,
@@ -223,8 +268,8 @@ internal val TouchDims = IndDims(
     avatar = 36.dp,
     boardRowMinH = 48.dp,
     boardRankCol = 28.dp,
-    revealCover = 160.dp,
-    stageTimer = 110.dp,
+    revealCover = 120.dp,
+    stageTimer = 72.dp,
     focusRing = 3.dp,
     focusGap = 3.dp,
     contentMax = 576.dp,
@@ -232,6 +277,38 @@ internal val TouchDims = IndDims(
     border = 2.dp,
     cardRadius = 22.dp,
     dialogMax = 448.dp,
+)
+
+internal val PhoneLandDims = PhoneDims.copy(
+    screenPadV = 8.dp,
+    gap = 8.dp,
+    gapLarge = 16.dp,
+    answerMinH = 52.dp,
+    answerPadV = 4.dp,
+    answerDisc = 36.dp,
+    revealCover = 104.dp,
+    stageTimer = 60.dp,
+)
+
+internal val TabletDims = PhoneDims.copy(
+    screenPadH = 24.dp,
+    screenPadV = 24.dp,
+    gap = 16.dp,
+    gapLarge = 32.dp,
+    tapMin = 52.dp,
+    buttonPadX = 24.dp,
+    answerMinH = 104.dp,
+    answerPadV = 16.dp,
+    answerPadH = 20.dp,
+    answerRadius = 18.dp,
+    answerDisc = 52.dp,
+    avatar = 42.dp,
+    boardRowMinH = 58.dp,
+    boardRankCol = 34.dp,
+    revealCover = 200.dp,
+    stageTimer = 130.dp,
+    contentMax = 640.dp,
+    dialogMax = 520.dp,
 )
 
 internal val TvDims = IndDims(

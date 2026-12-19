@@ -76,10 +76,10 @@ class PartyLogicTest {
     fun `costruisce gli stessi round del sito a parità di seme`() {
         val rounds = buildRounds(testPools, 10, seeded("test"))
         assertEquals(
-            listOf("4:2", "101:3", "204:0", "303:1", "3:1", "104:2", "202:1", "305:3", "5:1", "102:3"),
+            listOf("4:3", "104:0", "201:3", "301:0", "2:2", "100:1", "204:1", "302:1", "1:0", "105:1"),
             rounds.map { "${it.track.id}:${it.correct}" },
         )
-        assertEquals(listOf(3, 5, 4, 0).map { "Elisa – Elisa canzone $it" }, rounds[0].options)
+        assertEquals(listOf(0, 3, 5, 4).map { "Elisa – Elisa canzone $it" }, rounds[0].options)
         assertEquals(10, rounds.map { it.track.id }.toSet().size)
         for (r in rounds) {
             assertEquals(4, r.options.toSet().size)
@@ -113,6 +113,19 @@ class PartyLogicTest {
         val extra = listOf(testTrack(3, "Nek", "Laura non c’è"), testTrack(4, "Arisa", "Sincerità"))
         val round = buildRounds(listOf(pool), 1, seeded("pochi"), extra)[0]
         assertEquals(2, round.options.count { it.startsWith("Elisa –") })
+    }
+
+    @Test
+    fun `le alternative sono nella lingua della canzone, finché bastano`() {
+        val italian = listOf("Il cielo", "La notte di San Lorenzo", "Amore mio", "Una strada", "Vorrei", "Le parole")
+            .mapIndexed { i, t -> testTrack(i + 1L, "Italiano $i", t) }
+        val foreign = listOf("The Night", "Like You Do", "Into the Fire", "What a World", "My Heart")
+            .mapIndexed { i, t -> testTrack(i + 50L, "Straniero $i", t) }
+        val rounds = buildRounds((italian + foreign).map { listOf(it) }, 11, seeded("lingua"))
+        assertEquals(11, rounds.size)
+        for (r in rounds) assertEquals(1, r.options.map { it.startsWith("Straniero") }.toSet().size)
+        // Una sola straniera: si completa con quello che c'è.
+        assertEquals(4, buildRounds(listOf(listOf(foreign[0])), 1, seeded("poche"), italian)[0].options.size)
     }
 
     @Test

@@ -15,6 +15,7 @@ import it.indovinoconuna.app.core.rng.systemRng
 import it.indovinoconuna.app.core.text.baseTitle
 import it.indovinoconuna.app.core.text.collapseSpaces
 import it.indovinoconuna.app.core.text.jsTrim
+import it.indovinoconuna.app.core.text.languageOf
 import it.indovinoconuna.app.core.text.normalize
 import it.indovinoconuna.app.core.text.primaryArtist
 import java.security.SecureRandom
@@ -138,8 +139,10 @@ private class Song(val track: Track) {
  * titoli dello stesso artista, presi da tutto il catalogo: così bisogna
  * riconoscere il titolo giusto, non solo la voce. Se l'artista non ne ha
  * abbastanza si completano con artisti diversi e, se l'anno è noto, dello
- * stesso periodo. `extra` allarga la scelta delle alternative oltre ai brani
- * in gioco (es. tutto il catalogo per un tema piccolo).
+ * stesso periodo. Finché bastano sono tutte nella lingua della canzone: un
+ * titolo straniero fra tre italiani si troverebbe per esclusione. `extra`
+ * allarga la scelta delle alternative oltre ai brani in gioco (es. tutto il
+ * catalogo per un tema piccolo); `tags` dà i tag di un brano, se si conoscono.
  *
  * @throws CatalogException ([CatalogErrorKind.Empty]) se i brani non bastano.
  */
@@ -148,6 +151,7 @@ fun buildRounds(
     total: Int,
     rnd: Rng = systemRng,
     extra: List<Track> = emptyList(),
+    tags: (Track) -> List<String> = { emptyList() },
 ): List<Round> {
     val songs = HashMap<Track, Song>()
     fun song(track: Track) = songs.getOrPut(track) { Song(track) }
@@ -157,6 +161,7 @@ fun buildRounds(
     val inPlay = playable.toHashSet()
     val all = playable + extra.map(::song).filter { it !in inPlay }
     if (all.size < 4) throw CatalogException(CatalogErrorKind.Empty)
+    val language = languageOf(all.map { it.track }, tags)
 
     val used = mutableListOf<Song>()
     fun fresh(list: List<Song>) = list.filter { t -> used.none { it.same(t) } }
@@ -180,8 +185,16 @@ fun buildRounds(
         val inPool = pool.toHashSet()
         val others = all.filter { it !in inPool && it.artist != picked.artist }
         val year = picked.track.year
-        add(pool + all.filter { it.artist == picked.artist })
-        add(others.filter { t -> year != null && t.track.year != null && abs(t.track.year - year) <= 5 })
+        val own = pool + all.filter { it.artist == picked.artist }
+        val near = others.filter { t -> year != null && t.track.year != null && abs(t.track.year - year) <= 5 }
+        val spoken = language(picked.track)
+        fun alike(list: List<Song>) = list.filter { language(it.track) == spoken }
+        add(alike(own))
+        add(alike(near))
+        add(alike(others))
+        // Nella stessa lingua non ce n'è abbastanza: va bene qualunque brano.
+        add(own)
+        add(near)
         add(others)
         add(all)
         if (chosen.size < 4) break

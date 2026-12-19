@@ -51,5 +51,6 @@ fun routeForPath(path: String): Route? {
     }
 }
 
-/** Sulla TV esiste solo il Party: il gioco classico torna alla Home, da qualunque parte arrivi la richiesta. */
-fun Route.forDevice(isTv: Boolean): Route = if (isTv && this == Route.Classic) Route.Home else this
+/** Sulla TV non c'è il gioco classico e non si risponde: si torna alla Home, da qualunque parte arrivi la richiesta. */
+fun Route.forDevice(isTv: Boolean): Route =
+    if (isTv && (this == Route.Classic || this is Route.PartyPlay)) Route.Home else this

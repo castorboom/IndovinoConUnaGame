@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import it.indovinoconuna.app.core.model.ScreenPlayer
 import it.indovinoconuna.app.core.rng.systemRng
 import it.indovinoconuna.app.ui.Avatar
+import it.indovinoconuna.app.ui.FormFactor
 import it.indovinoconuna.app.ui.Ind
 import it.indovinoconuna.app.ui.IndText
 import it.indovinoconuna.app.ui.LocalMotion
@@ -49,7 +51,7 @@ import it.indovinoconuna.app.ui.animStamp
 /** Sulla TV il podio sta a sinistra e gli altri a destra, così nessuno resta fuori dallo schermo. */
 @Composable
 internal fun FinalStage(players: List<ScreenPlayer>) {
-    val tv = LocalWindow.current.isTv
+    if (!LocalWindow.current.isTv) return TouchFinal(players)
     val dims = Ind.dims
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(dims.gap), Alignment.CenterHorizontally) {
         IndText("Partita finita!", Ind.type.displayL, Modifier.animStamp().semantics { heading() }, textAlign = TextAlign.Center)
@@ -63,14 +65,65 @@ internal fun FinalStage(players: List<ScreenPlayer>) {
             )
         }
         val others = players.drop(3)
-        if (tv && others.isNotEmpty()) {
+        if (others.isNotEmpty()) {
             Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(48.dp), Alignment.Bottom) {
                 Podium(players, Modifier.weight(1.15f))
                 Board(others, Modifier.weight(1f).fillMaxHeight(), limit = 7)
             }
         } else {
-            Podium(players, if (tv) Modifier.weight(1f) else Modifier)
-            if (others.isNotEmpty()) Board(others, Modifier.fillMaxWidth(), limit = 7)
+            Podium(players, Modifier.weight(1f))
+        }
+    }
+}
+
+/** In orizzontale podio e classifica affiancati, in verticale uno sotto l'altra. */
+@Composable
+private fun TouchFinal(players: List<ScreenPlayer>) {
+    val window = LocalWindow.current
+    val dims = Ind.dims
+    val winner = players.firstOrNull()?.let { "Vince ${it.name}!" }
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(dims.gap), Alignment.CenterHorizontally) {
+        if (window.compact) {
+            IndText(
+                listOfNotNull("Partita finita!", winner).joinToString(" "),
+                Ind.type.title,
+                Modifier.animStamp().semantics { heading() },
+                color = Ind.colors.acqua,
+                textAlign = TextAlign.Center,
+            )
+        } else {
+            IndText(
+                "Partita finita!",
+                Ind.type.displayL,
+                Modifier.animStamp().semantics { heading() },
+                textAlign = TextAlign.Center,
+                fit = true,
+            )
+            if (winner != null) {
+                IndText(
+                    winner,
+                    Ind.type.displayM,
+                    Modifier.animRise(delayMs = 1400),
+                    color = Ind.colors.acqua,
+                    textAlign = TextAlign.Center,
+                    fit = true,
+                )
+            }
+        }
+        val others = players.drop(3)
+        if (window.landscape && others.isNotEmpty()) {
+            Row(
+                Modifier.widthIn(max = 1100.dp).fillMaxWidth(),
+                Arrangement.spacedBy(dims.gapLarge),
+                // Dove la classifica non entra tutta il podio deve restare in vista, in alto.
+                if (window.compact) Alignment.Top else Alignment.CenterVertically,
+            ) {
+                Podium(players, Modifier.weight(1f))
+                Board(others, Modifier.weight(1f), limit = 7)
+            }
+        } else {
+            Podium(players, Modifier.widthIn(max = 560.dp))
+            if (others.isNotEmpty()) Board(others, Modifier.widthIn(max = 720.dp).fillMaxWidth(), limit = 7)
         }
     }
 }
@@ -79,7 +132,11 @@ internal fun FinalStage(players: List<ScreenPlayer>) {
 @Composable
 private fun Podium(rows: List<ScreenPlayer>, modifier: Modifier = Modifier) {
     val colors = Ind.colors
-    val tv = LocalWindow.current.isTv
+    val window = LocalWindow.current
+    val tv = window.isTv
+    val tablet = window.form == FormFactor.Tablet
+    // Gradini più alti dove c'è spazio, più bassi dove manca.
+    val scale = if (tablet) (if (window.landscape) 1.1f else 1.4f) else if (window.compact) .5f else .8f
     Row(
         modifier.semantics { contentDescription = "Podio" },
         Arrangement.spacedBy(if (tv) 17.dp else 12.dp, Alignment.CenterHorizontally),
@@ -95,12 +152,12 @@ private fun Podium(rows: List<ScreenPlayer>, modifier: Modifier = Modifier) {
                 else -> colors.corallo to colors.onCorallo
             }
             val height = when (place) {
-                1 -> if (tv) 249.dp else 176.dp
-                2 -> if (tv) 181.dp else 128.dp
-                else -> if (tv) 136.dp else 96.dp
+                1 -> if (tv) 249.dp else 176.dp * scale
+                2 -> if (tv) 181.dp else 128.dp * scale
+                else -> if (tv) 136.dp else 96.dp * scale
             }
             Column(
-                Modifier.weight(1f, fill = false).width(if (tv) 272.dp else 104.dp).semantics(mergeDescendants = true) {},
+                Modifier.weight(1f, fill = false).width(if (tv) 272.dp else if (tablet) 168.dp else 104.dp).semantics(mergeDescendants = true) {},
                 Arrangement.spacedBy(if (tv) 20.dp else 12.dp),
                 Alignment.CenterHorizontally,
             ) {
@@ -109,20 +166,21 @@ private fun Podium(rows: List<ScreenPlayer>, modifier: Modifier = Modifier) {
                     Arrangement.spacedBy(4.dp),
                     Alignment.CenterHorizontally,
                 ) {
-                    Avatar(row.name, row.avatar, size = if (tv) 95.dp else 48.dp)
+                    Avatar(row.name, row.avatar, size = if (tv) 95.dp else if (tablet) 68.dp else if (window.compact) 36.dp else 48.dp)
                     IndText(
                         row.name,
                         Ind.type.body.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = if (tv) 36.sp else 16.sp,
-                            lineHeight = if (tv) 42.sp else 20.sp,
+                            fontSize = if (tv) 36.sp else if (tablet) 21.sp else 16.sp,
+                            lineHeight = if (tv) 42.sp else if (tablet) 26.sp else 20.sp,
                         ),
                         maxLines = 2,
                         textAlign = TextAlign.Center,
+                        fit = !tv,
                     )
                     IndText(
                         "${row.score} punti",
-                        Ind.type.points.copy(fontSize = if (tv) 25.sp else 13.sp),
+                        Ind.type.points.copy(fontSize = if (tv) 25.sp else if (tablet) 16.sp else Ind.type.points.fontSize * .7f),
                         color = colors.inkMuted,
                         maxLines = 1,
                     )
@@ -134,12 +192,12 @@ private fun Podium(rows: List<ScreenPlayer>, modifier: Modifier = Modifier) {
                         .fillMaxWidth()
                         .height(height)
                         .background(step, RoundedCornerShape(topStart = corner, topEnd = corner))
-                        .padding(top = if (tv) 16.dp else 12.dp),
+                        .padding(top = if (tv) 16.dp else if (window.compact) 4.dp else 12.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     IndText(
                         "${row.position}",
-                        Ind.type.displayL.copy(fontSize = if (tv) 64.sp else 28.sp, lineHeight = if (tv) 70.sp else 34.sp),
+                        Ind.type.displayL.copy(fontSize = if (tv) 64.sp else if (tablet) 40.sp else 28.sp, lineHeight = if (tv) 70.sp else if (tablet) 46.sp else 34.sp),
                         color = ink,
                     )
                 }

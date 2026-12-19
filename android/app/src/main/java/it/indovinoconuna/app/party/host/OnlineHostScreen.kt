@@ -20,8 +20,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.indovinoconuna.app.core.audio.StopOnBackground
-import it.indovinoconuna.app.core.audio.backgroundMusic
 import it.indovinoconuna.app.core.audio.musicFor
+import it.indovinoconuna.app.core.audio.rememberMusic
 import it.indovinoconuna.app.core.catalog.TagIndex
 import it.indovinoconuna.app.core.model.Phase
 import it.indovinoconuna.app.party.join.AdvertiseGame
@@ -50,8 +50,8 @@ internal fun OnlineHostScreen(host: OnlineHost, tags: StateFlow<TagIndex?>) {
     val phase = save.phase
     // Se l'audio esce dallo Schermo, anche la musica suona lì.
     val music = musicFor(phase).takeIf { !ui.screenAudio }
-    val toggleMusic = backgroundMusic(music)
-    MediaKeys { if (music != null) toggleMusic() else host.toggleAudio() }
+    val musicSwitch = rememberMusic(music)
+    MediaKeys { if (music != null) musicSwitch.toggle() else host.toggleAudio() }
     StopOnBackground(host::onBackground)
     AdvertiseGame(save.code.takeIf { phase == Phase.Lobby })
     LifecycleEventEffect(Lifecycle.Event.ON_START) { host.onForeground() }
@@ -74,11 +74,13 @@ internal fun OnlineHostScreen(host: OnlineHost, tags: StateFlow<TagIndex?>) {
     val answered = remember(phase, save.index) { picked != null }
     val focus = Triple(phase, save.index, nudge)
     KeepAudioOnTv(ui.screenAudio) { host.setScreenAudio(false) }
+    val window = LocalWindow.current
     val issue = hostIssue(
         ui.playlist,
         if (lost) LOST else ui.error,
         failed && phase == Phase.Question,
-        ui.screenAudio,
+        // È una scelta, non un guasto: sul touch a chi sta rispondendo toglierebbe dalla vista le ultime carte.
+        ui.screenAudio && (window.isTv || !picking),
         host::retryPlaylist,
         host::retryAudio,
         { host.setScreenAudio(false) },
@@ -90,6 +92,7 @@ internal fun OnlineHostScreen(host: OnlineHost, tags: StateFlow<TagIndex?>) {
         "Chiudi la stanza",
         onClose = host::close,
         connectDialog = { dismiss -> ConnectScreenDialog(save.code, ui.screenAudio, host::setScreenAudio, dismiss) },
+        music = musicSwitch,
     ) { askClose ->
         StageView(
             snap,
@@ -100,7 +103,10 @@ internal fun OnlineHostScreen(host: OnlineHost, tags: StateFlow<TagIndex?>) {
             onPick = if (picking) host::pick else null,
             picked = picked,
         )
+        val large = !window.compact
         Commands(
+            // Accanto a due bottoni, su un telefono, l'avviso non ci starebbe.
+            above = issue != null && phase != Phase.Lobby && phase != Phase.Question && !window.wide,
             info = {
                 if (issue != null) {
                     HostNotice(
@@ -122,6 +128,7 @@ internal fun OnlineHostScreen(host: OnlineHost, tags: StateFlow<TagIndex?>) {
                     ui.canStart,
                     host::start,
                     button.initialFocus(focus),
+                    large = large,
                 )
                 Phase.Question -> IndButton(
                     "Rivela subito",
@@ -129,7 +136,7 @@ internal fun OnlineHostScreen(host: OnlineHost, tags: StateFlow<TagIndex?>) {
                     // Chi gioca parte dalla risposta A, che il fuoco se lo prende da sé.
                     button.initialFocus(focus, enabled = !picking || answered || nudge > 0),
                     kind = ButtonKind.Muted,
-                    large = true,
+                    large = large,
                 )
                 Phase.Reveal -> {
                     IndButton(
@@ -137,19 +144,20 @@ internal fun OnlineHostScreen(host: OnlineHost, tags: StateFlow<TagIndex?>) {
                         { host.setAutoplay(!save.autoplay) },
                         button,
                         kind = ButtonKind.Muted,
-                        large = true,
+                        large = large,
                     )
                     IndButton(
                         (if (save.hasNext) "Prossima canzone" else "Classifica finale") + ui.countdown?.let { " · $it" }.orEmpty(),
                         host::next,
                         button.initialFocus(focus),
-                        large = true,
+                        large = large,
                     )
                 }
                 Phase.Final -> {
-                    IndButton("Musica e canzoni", { edit(true) }, button, kind = ButtonKind.Muted, large = true)
-                    IndButton("Chiudi la stanza", askClose, button, kind = ButtonKind.Muted, large = true)
-                    ReadyButton("Gioca ancora", ui.next.ready(index), host::again, button.initialFocus(focus))
+                    IndButton("Musica e canzoni", { edit(true) }, button, kind = ButtonKind.Muted, large = large)
+                    // Sul touch c'è già la crocetta in alto, sempre in vista.
+                    if (window.isTv) IndButton("Chiudi la stanza", askClose, button, kind = ButtonKind.Muted, large = true)
+                    ReadyButton("Gioca ancora", ui.next.ready(index), host::again, button.initialFocus(focus), large = large)
                 }
             }
         }
@@ -160,11 +168,23 @@ internal fun OnlineHostScreen(host: OnlineHost, tags: StateFlow<TagIndex?>) {
 internal fun startLabel(empty: Boolean, playlist: PlaylistStatus): String =
     if (empty && playlist.error == null) playlist.progress ?: "Preparo la playlist…" else "Inizia la partita"
 
-/** Sulla TV una riga sola (avvisi a sinistra, comandi a destra); sul touch uno sotto l'altro. */
+/**
+ * Una riga sola (avvisi a sinistra, comandi a destra) sulla TV e sul touch dove c'è larghezza, lì con gli avvisi
+ * sopra i comandi se [above]; altrimenti uno sotto l'altro.
+ */
 @Composable
-private fun Commands(info: @Composable () -> Unit, buttons: @Composable (Modifier) -> Unit) {
+private fun Commands(above: Boolean, info: @Composable () -> Unit, buttons: @Composable (Modifier) -> Unit) {
     val gap = Arrangement.spacedBy(Ind.dims.gap)
-    if (LocalWindow.current.isTv) {
+    val window = LocalWindow.current
+    if (!window.isTv && window.widthDp >= 600) {
+        Column(Modifier.fillMaxWidth().padding(top = Ind.dims.gap), verticalArrangement = gap) {
+            if (above) info()
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = gap, verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { if (!above) info() }
+                buttons(Modifier)
+            }
+        }
+    } else if (window.isTv) {
         Row(
             Modifier.fillMaxWidth().padding(top = 24.dp),
             horizontalArrangement = gap,

@@ -34,12 +34,14 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import it.indovinoconuna.app.LocalAppGraph
 import it.indovinoconuna.app.core.audio.KeepScreenOn
+import it.indovinoconuna.app.core.audio.MusicSwitch
 import it.indovinoconuna.app.core.audio.StopOnBackground
-import it.indovinoconuna.app.core.audio.backgroundMusic
 import it.indovinoconuna.app.core.audio.musicFor
+import it.indovinoconuna.app.core.audio.rememberMusic
 import it.indovinoconuna.app.core.model.ScreenSnapshot
 import it.indovinoconuna.app.core.party.cleanCode
 import it.indovinoconuna.app.nav.AppNavigator
+import it.indovinoconuna.app.party.stage.MusicButton
 import it.indovinoconuna.app.party.stage.StageHeader
 import it.indovinoconuna.app.party.stage.StageView
 import it.indovinoconuna.app.ui.ButtonKind
@@ -72,8 +74,8 @@ fun ReceiverScreen(initialCode: String, nav: AppNavigator) {
     val awake by vm.keepAwake.collectAsStateWithLifecycle()
     KeepScreenOn(awake)
     val music = (state as? ReceiverState.Stage)?.snap?.takeIf { it.screenAudio }?.let { musicFor(it.phase) }
-    val toggleMusic = backgroundMusic(music)
-    MediaKeys { if (music != null) toggleMusic() else vm.toggleAudio() }
+    val musicSwitch = rememberMusic(music)
+    MediaKeys { if (music != null) musicSwitch.toggle() else vm.toggleAudio() }
     StopOnBackground { vm.onForeground(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onForeground(true) }
 
@@ -118,37 +120,38 @@ fun ReceiverScreen(initialCode: String, nav: AppNavigator) {
             askCode,
             onBack = leave,
         )
-        is ReceiverState.Stage -> Stage(now.snap, vm, leave)
+        is ReceiverState.Stage -> Stage(now.snap, vm, musicSwitch, leave)
     }
 }
 
 @Composable
-private fun Stage(snap: ScreenSnapshot, vm: ReceiverViewModel, onLeave: () -> Unit) {
+private fun Stage(snap: ScreenSnapshot, vm: ReceiverViewModel, music: MusicSwitch, onLeave: () -> Unit) {
     val offline by vm.offline.collectAsStateWithLifecycle()
     val audioFailed by vm.audioFailed.collectAsStateWithLifecycle()
     val elapsed = remember(vm) { vm::elapsed }
+    val warning = if (offline) "Connessione persa" else if (audioFailed && snap.screenAudio) "Audio non riuscito" else null
+    // Su un telefono in verticale, fra codice e comandi, l'avviso schiaccerebbe la crocetta: va sotto.
+    val narrow = LocalWindow.current.narrow
     BackHandler(onBack = onLeave)
     IndScreen(scroll = false, maxWidth = Dp.Unspecified) {
         StageHeader(snap) {
-            if (offline) {
-                Warning("Connessione persa")
-            } else if (audioFailed && snap.screenAudio) {
-                Warning("Audio non riuscito")
-            }
+            if (!narrow) warning?.let { Warning(it) }
+            MusicButton(music)
             if (!LocalWindow.current.isTv) IndIconButton(IndIcons.Close, "Chiudi lo Schermo", onLeave)
         }
+        if (narrow) warning?.let { Warning(it, Modifier.align(Alignment.CenterHorizontally).padding(bottom = Ind.dims.gap)) }
         StageView(snap, elapsed, Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun Warning(text: String) {
+private fun Warning(text: String, modifier: Modifier = Modifier) {
     val colors = Ind.colors
     val tv = LocalWindow.current.isTv
     IndText(
         text,
         Ind.type.label,
-        Modifier
+        modifier
             .semantics { liveRegion = LiveRegionMode.Polite }
             .background(colors.coralloSoft, CircleShape)
             .border(Ind.dims.border, colors.errore, CircleShape)
@@ -160,9 +163,9 @@ private fun Warning(text: String) {
 @Composable
 private fun CodeEntry(code: String, onChange: (String) -> Unit, notFound: Boolean, onComplete: () -> Unit, onBack: () -> Unit) {
     val colors = Ind.colors
-    IndScreen(onBack = onBack) {
+    IndScreen(onBack = onBack, centered = true) {
         Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(Ind.dims.gap), Alignment.CenterHorizontally) {
-            IndText("Schermo", Ind.type.displayL, Modifier.semantics { heading() })
+            IndText("Schermo", if (LocalWindow.current.compact) Ind.type.displayM else Ind.type.displayL, Modifier.semantics { heading() })
             // Un solo testo che cambia: un errore aggiunto sotto sposterebbe la griglia delle lettere.
             IndText(
                 if (notFound) {
@@ -191,14 +194,16 @@ private fun Message(
     onBack: () -> Unit,
     busy: Boolean = false,
 ) {
-    IndScreen(onBack = onBack, scroll = !LocalWindow.current.isTv) {
+    val window = LocalWindow.current
+    IndScreen(onBack = onBack, scroll = !window.isTv, centered = true) {
         Column(
-            Modifier.fillMaxSize(),
+            if (window.isTv) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
             Arrangement.spacedBy(Ind.dims.gapLarge, Alignment.CenterVertically),
             Alignment.CenterHorizontally,
         ) {
-            GameLogo()
-            IndText(title, Ind.type.displayL, Modifier.semantics { heading() }, textAlign = TextAlign.Center)
+            // Su un telefono in orizzontale il logo spingerebbe il bottone fuori dalla vista.
+            if (!window.compact) GameLogo()
+            IndText(title, if (window.compact) Ind.type.displayM else Ind.type.displayL, Modifier.semantics { heading() }, textAlign = TextAlign.Center)
             if (busy) Equalizer(playing = true)
             IndText(
                 text,

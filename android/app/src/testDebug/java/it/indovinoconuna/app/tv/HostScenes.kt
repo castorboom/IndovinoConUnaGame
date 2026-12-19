@@ -10,7 +10,9 @@ import it.indovinoconuna.app.core.model.Round
 import it.indovinoconuna.app.core.model.Score
 import it.indovinoconuna.app.core.model.Track
 import it.indovinoconuna.app.core.party.AVATARS
+import it.indovinoconuna.app.core.party.encodeSnapshot
 import it.indovinoconuna.app.core.storage.write
+import it.indovinoconuna.app.debug.galleryPages
 import it.indovinoconuna.app.party.host.OFFLINE_KEY
 import it.indovinoconuna.app.party.host.ONLINE_KEY
 import it.indovinoconuna.app.party.host.OfflinePlayer
@@ -70,6 +72,17 @@ fun FakeGraph.online(phase: Phase, players: Int, plays: Boolean = false, index: 
             answers = mapOf("r$index" to mapOf("p1" to Answer(0, now()))),
         )
     }
+}
+
+/** Una stanza altrui già in corso, vista da uno Schermo da cui esce l'audio. */
+fun FakeGraph.receiver(phase: Phase, code: String = "KWM8") = rooms.update(code) {
+    val page = when (phase) {
+        Phase.Lobby -> "lobby"
+        Phase.Question -> "question"
+        Phase.Reveal -> "reveal"
+        else -> "final"
+    }
+    it.copy(host = "regia", screen = encodeSnapshot(galleryPages(8).getValue(page).copy(screenAudio = true, code = code)))
 }
 
 fun sceneName(i: Int): String = if (i < names.size) names[i] else "${names[i % names.size].take(12)} ${i + 1}"

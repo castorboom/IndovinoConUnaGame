@@ -17,6 +17,15 @@ enum class FormFactor { Phone, Tablet, Tv }
 data class WindowInfo(val form: FormFactor, val widthDp: Int, val heightDp: Int) {
     val isTv: Boolean get() = form == FormFactor.Tv
     val landscape: Boolean get() = widthDp > heightDp
+
+    /** Telefono in orizzontale: l'altezza è poca, conviene affiancare. */
+    val compact: Boolean get() = !isTv && landscape && heightDp < 480
+
+    /** Telefono in verticale: un elemento per riga. */
+    val narrow: Boolean get() = form == FormFactor.Phone && !landscape
+
+    /** Posto per due colonne di comandi: i tablet in orizzontale. */
+    val wide: Boolean get() = !isTv && widthDp >= 840
 }
 
 enum class MotionLevel {

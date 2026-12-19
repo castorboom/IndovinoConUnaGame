@@ -30,8 +30,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import it.indovinoconuna.app.core.audio.StopOnBackground
-import it.indovinoconuna.app.core.audio.backgroundMusic
 import it.indovinoconuna.app.core.audio.musicFor
+import it.indovinoconuna.app.core.audio.rememberMusic
 import it.indovinoconuna.app.core.catalog.TagIndex
 import it.indovinoconuna.app.core.model.Phase
 import it.indovinoconuna.app.core.model.ScreenAudio
@@ -75,8 +75,8 @@ internal fun OfflineHostScreen(host: OfflineHost, tags: StateFlow<TagIndex?>) {
     val phase = save.phase
     // Se l'audio esce dallo Schermo, anche la musica suona lì.
     val music = musicFor(phase).takeIf { !ui.screenAudio }
-    val toggleMusic = backgroundMusic(music)
-    MediaKeys { if (music != null) toggleMusic() else host.toggleListen() }
+    val musicSwitch = rememberMusic(music)
+    MediaKeys { if (music != null) musicSwitch.toggle() else host.toggleListen() }
     StopOnBackground(host::onBackground)
 
     val edit = { open: Boolean ->
@@ -88,7 +88,8 @@ internal fun OfflineHostScreen(host: OfflineHost, tags: StateFlow<TagIndex?>) {
         return
     }
 
-    val tv = LocalWindow.current.isTv
+    val window = LocalWindow.current
+    val tv = window.isTv
     val focus = Triple(phase, save.index, nudge)
     KeepAudioOnTv(ui.screenAudio) { host.setScreenAudio(false) }
     val issue = hostIssue(
@@ -117,8 +118,9 @@ internal fun OfflineHostScreen(host: OfflineHost, tags: StateFlow<TagIndex?>) {
                 host::createCode,
             )
         },
+        music = musicSwitch,
         scroll = true,
-        maxWidth = if (tv) 1728.dp else 672.dp,
+        maxWidth = if (tv) 1728.dp else if (window.wide && phase != Phase.Lobby && phase != Phase.Final) 1160.dp else 672.dp,
     ) { askClose ->
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Ind.dims.gap)) {
             if (phase != Phase.Final) {
@@ -185,7 +187,8 @@ private fun Question(ui: OfflineUi, host: OfflineHost, audio: ScreenAudio?, focu
             }
         },
     )
-    Scores(save, host, columns = if (LocalWindow.current.isTv) 2 else 1)
+    val window = LocalWindow.current
+    Scores(save, host, columns = if (window.isTv || window.wide) 2 else 1)
 }
 
 @Composable
@@ -200,21 +203,33 @@ private fun Listen(save: OfflineSave, host: OfflineHost, audio: ScreenAudio?, fo
             IndText(if (playing) "In ascolto…" else "Che canzone è?", Ind.type.displayM, Modifier.weight(1f))
             Equalizer(playing, color = if (playing) Ind.colors.acqua else Ind.colors.lineStrong)
         }
-        Row(horizontalArrangement = gap) {
+        val listen = @Composable { modifier: Modifier ->
             IndButton(
                 if (playing) "Ferma" else "Fai ascoltare $seconds s",
                 host::toggleListen,
                 // All'ultimo passo «Allunga» non serve più: il fuoco torna qui.
-                Modifier.weight(1f).initialFocus(focus to save.lastStep),
+                modifier.initialFocus(focus to save.lastStep),
                 large = true,
                 icon = if (playing) IndIcons.Stop else IndIcons.Play,
             )
+        }
+        val extend = @Composable { modifier: Modifier ->
             ReadyButton(
                 if (save.lastStep) "Ultimo ascolto" else "Allunga a ${stepSeconds(save.step + 1)} s",
                 !save.lastStep,
                 host::extend,
+                modifier,
                 kind = ButtonKind.Muted,
             )
+        }
+        if (LocalWindow.current.narrow) {
+            listen(Modifier.fillMaxWidth())
+            extend(Modifier.fillMaxWidth())
+        } else {
+            Row(horizontalArrangement = gap) {
+                listen(Modifier.weight(1f))
+                extend(Modifier)
+            }
         }
         val elapsed = rememberElapsed(audio?.id, playing, host.audio::elapsedSeconds)
         ProgressBar({ elapsed.value / seconds })
@@ -253,8 +268,8 @@ private fun HiddenAnswer(ui: OfflineUi, host: OfflineHost) {
             Row(horizontalArrangement = Arrangement.spacedBy(dims.gap), verticalAlignment = Alignment.CenterVertically) {
                 if (track.artwork.isNotEmpty()) CoverImage(track.artwork, dims.tapMin)
                 Column(Modifier.weight(1f)) {
-                    IndText(track.title, Ind.type.title, maxLines = 2)
-                    IndText(track.artist, Ind.type.body, color = colors.inkMuted, maxLines = 1)
+                    IndText(track.title, Ind.type.title, maxLines = if (LocalWindow.current.isTv) 2 else Int.MAX_VALUE)
+                    IndText(track.artist, Ind.type.body, color = colors.inkMuted, maxLines = if (LocalWindow.current.isTv) 1 else 2)
                 }
             }
         }
@@ -272,19 +287,22 @@ private fun WinnerButton(player: OfflinePlayer, points: Int, onClick: () -> Unit
     val colors = Ind.colors
     val dims = Ind.dims
     val shape = RoundedCornerShape(dims.buttonRadius)
-    val bold = Ind.type.body.copy(fontWeight = FontWeight.Bold)
+    val narrow = LocalWindow.current.narrow
+    val bold = (if (narrow) Ind.type.label else Ind.type.body).copy(fontWeight = FontWeight.Bold)
     Row(
         modifier
             .indClickable(shape, onClick = onClick)
             .background(colors.verdeMenta, shape)
-            .heightIn(min = dims.tapMin)
-            .padding(horizontal = dims.gap, vertical = 8.dp),
+            .heightIn(min = if (narrow) 56.dp else dims.tapMin)
+            .padding(horizontal = if (narrow) 8.dp else dims.gap, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val tv = LocalWindow.current.isTv
         Avatar(player.name, player.avatar)
-        IndText(player.name, bold, Modifier.weight(1f), colors.onMenta, maxLines = 1)
-        IndText("+$points", bold, color = colors.onMenta)
+        IndText(player.name, bold, Modifier.weight(1f), colors.onMenta, maxLines = if (tv) 1 else 2, fit = !tv)
+        // Su un telefono il posto serve al nome: i punti in palio sono già scritti sotto l'ascolto.
+        if (!narrow) IndText("+$points", bold, color = colors.onMenta)
     }
 }
 
@@ -335,20 +353,28 @@ private fun Scores(save: OfflineSave, host: OfflineHost, columns: Int) {
 @Composable
 private fun ScoreRow(player: ScreenPlayer, onAdjust: (String, Int) -> Unit, modifier: Modifier) {
     val dims = Ind.dims
+    val window = LocalWindow.current
+    val tv = window.isTv
     Row(
         modifier
             .background(Ind.colors.surfaceRaised, RoundedCornerShape(dims.buttonRadius))
-            .padding(horizontal = 12.dp, vertical = if (LocalWindow.current.isTv) 12.dp else 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = if (window.narrow) 8.dp else 12.dp, vertical = if (tv) 12.dp else 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (window.narrow) 6.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Avatar(player.name, player.avatar)
-        IndText(player.name, Ind.type.body.copy(fontWeight = FontWeight.Bold), Modifier.weight(1f), maxLines = 1)
+        IndText(
+            player.name,
+            Ind.type.body.copy(fontWeight = FontWeight.Bold),
+            Modifier.weight(1f),
+            maxLines = if (tv) 1 else 2,
+            fit = !tv,
+        )
         PointButton("−", "Togli un punto a ${player.name}") { onAdjust(player.id, -1) }
         IndText(
             "${player.score}",
             Ind.type.points,
-            Modifier.widthIn(min = if (LocalWindow.current.isTv) 72.dp else 40.dp),
+            Modifier.widthIn(min = if (tv) 72.dp else if (window.narrow) 32.dp else 40.dp),
             textAlign = TextAlign.Center,
         )
         PointButton("+", "Aggiungi un punto a ${player.name}") { onAdjust(player.id, 1) }
@@ -415,7 +441,7 @@ private fun Final(
         IndButton("Musica e canzoni", onEdit, modifier, kind = ButtonKind.Muted, large = true)
         IndButton("Chiudi la partita", askClose, modifier, kind = ButtonKind.Muted, large = true)
     }
-    if (tv) {
+    if (tv || LocalWindow.current.widthDp >= 700) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = gap) { buttons(Modifier.weight(1f)) }
     } else {
         Column(verticalArrangement = gap) { buttons(Modifier.fillMaxWidth()) }

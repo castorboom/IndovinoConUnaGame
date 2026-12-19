@@ -52,7 +52,9 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -62,6 +64,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -72,6 +76,7 @@ import it.indovinoconuna.app.ui.AnswerCard
 import it.indovinoconuna.app.ui.AnswerState
 import it.indovinoconuna.app.ui.Avatar
 import it.indovinoconuna.app.ui.Equalizer
+import it.indovinoconuna.app.ui.FormFactor
 import it.indovinoconuna.app.ui.Ind
 import it.indovinoconuna.app.ui.IndIcon
 import it.indovinoconuna.app.ui.IndIconButton
@@ -126,6 +131,7 @@ internal fun QrCode(text: String, modifier: Modifier = Modifier) {
 internal fun RoomCodeTiles(code: String, modifier: Modifier = Modifier) {
     val colors = Ind.colors
     val tv = LocalWindow.current.isTv
+    val tablet = LocalWindow.current.form == FormFactor.Tablet
     val shape = RoundedCornerShape(if (tv) 20.dp else 14.dp)
     Row(
         // Letta una lettera alla volta, non come una parola.
@@ -136,13 +142,18 @@ internal fun RoomCodeTiles(code: String, modifier: Modifier = Modifier) {
             Box(
                 Modifier
                     .animDrop(code, i)
-                    .size(if (tv) 108.dp else 52.dp, if (tv) 122.dp else 66.dp)
+                    .size(if (tv) 108.dp else if (tablet) 70.dp else 52.dp, if (tv) 122.dp else if (tablet) 88.dp else 62.dp)
                     .background(colors.surfaceRaised, shape)
                     .border(Ind.dims.border, colors.acqua, shape),
                 contentAlignment = Alignment.Center,
             ) {
                 // Il corpo lo decide la W, larga quasi una volta e mezza: più grande finirebbe in «…».
-                IndText("$char", Ind.type.displayL.copy(fontSize = if (tv) 66.sp else 34.sp), maxLines = 1)
+                val letter = when {
+                    tv -> Ind.type.displayL.copy(fontSize = 66.sp)
+                    tablet -> Ind.type.displayL.copy(fontSize = 44.dp.asSp(), lineHeight = 50.dp.asSp())
+                    else -> Ind.type.displayL.copy(fontSize = 33.dp.asSp(), lineHeight = 38.dp.asSp())
+                }
+                IndText("$char", letter, maxLines = 1)
             }
         }
     }
@@ -226,6 +237,8 @@ private fun PlayerChip(player: ScreenPlayer, small: Boolean, onKick: (() -> Unit
         IndText(
             player.name,
             Ind.type.body.copy(fontWeight = FontWeight.Bold, fontSize = if (!tv) 17.sp else if (small) 24.sp else 29.sp),
+            // Sul touch un nome lunghissimo si accorcia, la crocetta resta intera.
+            if (tv) Modifier else Modifier.weight(1f, fill = false),
             maxLines = 1,
         )
         if (onKick != null) {
@@ -264,7 +277,13 @@ private fun WaitingChip() {
     }
 }
 
-/** Sempre 2×2: le quattro risposte devono stare tutte nello schermo. [dealKey] cambia a ogni round e ridistribuisce le carte. */
+/** Una carta più stretta di così spezzerebbe le parole dei titoli. */
+private const val OPTION_MIN = 270
+
+/**
+ * Sulla TV sempre 2×2: le quattro risposte devono stare tutte nello schermo. Sul touch una per riga dove lo spazio
+ * è stretto. [dealKey] cambia a ogni round e ridistribuisce le carte.
+ */
 @Composable
 internal fun OptionsGrid(
     options: List<String>,
@@ -273,16 +292,38 @@ internal fun OptionsGrid(
     picked: Int? = null,
     onPick: ((Int) -> Unit)? = null,
     dealKey: Any? = null,
+    tight: Boolean = false,
+) {
+    if (LocalWindow.current.isTv) {
+        Options(2, options, modifier, correct, picked, onPick, dealKey, tight)
+    } else {
+        BoxWithConstraints(modifier) {
+            val least = OPTION_MIN.dp * LocalDensity.current.fontScale
+            Options(if (maxWidth / 2 >= least) 2 else 1, options, Modifier, correct, picked, onPick, dealKey, tight)
+        }
+    }
+}
+
+@Composable
+private fun Options(
+    columns: Int,
+    options: List<String>,
+    modifier: Modifier,
+    correct: Int?,
+    picked: Int?,
+    onPick: ((Int) -> Unit)?,
+    dealKey: Any?,
+    tight: Boolean,
 ) {
     val tv = LocalWindow.current.isTv
     val playing = correct == null && (onPick != null || picked != null)
     // Alla rivelazione il timbro sporge dalla carta: serve un po' di aria in più.
-    val gap = if (!tv) 12.dp else if (correct != null) 26.dp else 20.dp
+    val gap = if (!tv) (if (columns == 1) 8.dp else Ind.dims.gap) else if (correct != null) 26.dp else 20.dp
     Column(
         modifier.fillMaxWidth().then(if (playing) Modifier.focusGroup() else Modifier),
         verticalArrangement = Arrangement.spacedBy(gap),
     ) {
-        options.withIndex().chunked(2).forEach { pair ->
+        options.withIndex().chunked(columns).forEach { pair ->
             Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(gap)) {
                 pair.forEach { (i, label) ->
                     var focused by remember { mutableStateOf(false) }
@@ -305,13 +346,17 @@ internal fun OptionsGrid(
                                 picked != null -> if (picked == i) AnswerState.Selected else AnswerState.Dimmed
                                 else -> AnswerState.Idle
                             },
-                            badge = if (correct == null && picked == i) "La tua" else null,
+                            badge = if (tv && correct == null && picked == i) "La tua" else null,
                             dealKey = if (correct == null) dealKey else null,
                             keepFocus = playing,
-                            compact = correct != null,
+                            compact = correct != null || tight,
                             onClick = onPick?.takeIf { playing && picked == null }?.let { pick -> { pick(i) } },
                         )
-                        if (correct == i) CorrectStamp(Modifier.align(Alignment.TopEnd))
+                        if (correct == i) Stamp("GIUSTA", IndIcons.Check, Ind.colors.acqua, Modifier.align(Alignment.TopEnd))
+                        // Sul touch dentro la carta ruberebbe mezzo titolo.
+                        if (!tv && correct == null && picked == i) {
+                            Stamp("LA TUA", null, Ind.colors.ink, Modifier.align(Alignment.TopEnd))
+                        }
                     }
                 }
             }
@@ -319,23 +364,27 @@ internal fun OptionsGrid(
     }
 }
 
+/** Una misura che non segue i caratteri ingranditi, per ciò che sta in una casella di grandezza fissa. */
+@Composable
+private fun Dp.asSp(): TextUnit = with(LocalDensity.current) { toSp() }
+
 /** A cavallo del bordo e non dentro la carta, dove in mezza schermata ruberebbe il posto al titolo. */
 @Composable
-private fun CorrectStamp(modifier: Modifier) {
+private fun Stamp(text: String, icon: ImageVector?, edge: Color, modifier: Modifier) {
     val colors = Ind.colors
     val tv = LocalWindow.current.isTv
     Row(
         modifier
-            .offset(x = if (tv) 10.dp else 4.dp, y = if (tv) (-28).dp else (-10).dp)
+            .offset(x = if (tv) 10.dp else 4.dp, y = if (tv) (-28).dp else (-14).dp)
             .animStamp(delayMs = 200)
             .background(colors.surface, CircleShape)
-            .border(Ind.dims.border, colors.acqua, CircleShape)
+            .border(Ind.dims.border, edge, CircleShape)
             .padding(horizontal = if (tv) 16.dp else 10.dp, vertical = if (tv) 5.dp else 3.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IndIcon(IndIcons.Check, size = if (tv) 28.dp else 16.dp)
-        IndText("GIUSTA", Ind.type.caps.copy(fontSize = if (tv) 24.sp else 12.sp), maxLines = 1)
+        if (icon != null) IndIcon(icon, size = if (tv) 28.dp else 16.dp)
+        IndText(text, Ind.type.caps.copy(fontSize = if (tv) 24.sp else 12.sp), maxLines = 1)
     }
 }
 

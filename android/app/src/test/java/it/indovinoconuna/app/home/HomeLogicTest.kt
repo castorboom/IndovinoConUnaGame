@@ -7,7 +7,14 @@ class HomeLogicTest {
     @Test
     fun `sulla TV lo Schermo viene prima`() {
         assertEquals(listOf(HomeEntry.Screen, HomeEntry.Host), homeCards(isTv = true))
-        assertEquals(listOf(HomeEntry.Host, HomeEntry.Screen), homeCards(isTv = false))
+    }
+
+    @Test
+    fun `sul touch quattro card, e senza server restano accese quelle che non ne hanno bisogno`() {
+        val cards = homeCards(isTv = false)
+        assertEquals(listOf(HomeEntry.Solo, HomeEntry.Play, HomeEntry.Host, HomeEntry.Screen), cards)
+        assertEquals(cards, cards.filter { homeEnabled(it, online = true) })
+        assertEquals(listOf(HomeEntry.Solo, HomeEntry.Host), cards.filter { homeEnabled(it, online = false) })
     }
 
     @Test
