@@ -45,6 +45,12 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // Veloce come quella definitiva ma col pannello di misura, per provarla sulla TV. Non manda statistiche.
+        create("prova") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
     }
     buildFeatures {
         compose = true
@@ -67,7 +73,7 @@ android {
 
 androidComponents.onVariants { variant ->
     val release = variant.buildType == "release"
-    val prod = release || prodFirebase
+    val prod = release || variant.buildType == "prova" || prodFirebase
     fun field(name: String, value: Provider<String>) {
         variant.buildConfigFields?.put(name, value.map { BuildConfigField("String", "\"$it\"", null) })
     }
@@ -83,6 +89,7 @@ androidComponents.onVariants { variant ->
     field("FIREBASE_APP_ID", firebase("ANDROID_FIREBASE_APP_ID", "1:1:android:1"))
     field("EMULATOR_HOST", if (prod) provider { "" } else emulatorHost)
     variant.buildConfigFields?.put("STATS", BuildConfigField("boolean", release.toString(), null))
+    variant.buildConfigFields?.put("PANEL", BuildConfigField("boolean", (!release).toString(), null))
 }
 
 dependencies {

@@ -30,7 +30,7 @@ import it.indovinoconuna.app.ui.IndTheme
 import it.indovinoconuna.app.ui.LocalWindow
 
 class MainActivity : ComponentActivity() {
-    private val probe by lazy { if (BuildConfig.DEBUG) DebugProbe(applicationContext) else null }
+    private val probe by lazy { if (BuildConfig.PANEL) DebugProbe(applicationContext) else null }
     private var link by mutableStateOf<Route?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {

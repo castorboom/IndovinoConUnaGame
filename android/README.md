@@ -19,7 +19,8 @@ I giocatori entrano dal telefono, sul sito, inquadrando il QR.
 
 ```bash
 tools/gw.sh :app:assembleDebug                    # con gli emulatori Firebase del PC
-tools/gw.sh :app:assembleDebug -Pfirebase=prod    # col Firebase vero, per provarla sulla TV
+tools/gw.sh :app:assembleProva                    # col Firebase vero e ottimizzata, per provarla sulla TV
+tools/gw.sh :app:assembleDebug -Pfirebase=prod    # col Firebase vero, ma lenta: solo per cercare errori
 tools/gw.sh :app:testDebugUnitTest :app:lintDebug # test e controlli, senza dispositivo
 tools/gw.sh :app:assembleRelease                  # ridotta con R8, non firmata
 ```
@@ -32,6 +33,7 @@ Gli APK finiscono in `app/build/outputs/apk`. `tools/gw.sh` fa girare una sola b
 |---|---|---|
 | debug | Emulatori su `10.0.2.2` (auth 9099, database 9000). Altro host: `-PemulatorHost=…` | `http://<host degli emulatori>:5173`, o `-PpublicUrl=…` |
 | debug con `-Pfirebase=prod` | Quello vero, senza statistiche | `VITE_PUBLIC_URL` |
+| prova | Quello vero, senza statistiche | `VITE_PUBLIC_URL` |
 | release | Quello vero, con le statistiche | `VITE_PUBLIC_URL` |
 
 Dal file `.env` si leggono solo cinque valori pubblici; `.env.local` non viene mai letto. Con gli emulatori il catalogo pubblicato non c'è: la musica arriva da iTunes e la scelta degli album non compare.
@@ -57,9 +59,13 @@ PC e TV devono essere sulla stessa rete. `adb` è in `%LOCALAPPDATA%\Android\Sdk
 3. Installa e controlla che l'app compaia nella schermata iniziale, col suo banner:
 
    ```bash
-   tools/gw.sh :app:assembleDebug -Pfirebase=prod
-   adb -s IP:PORTA install -r app/build/outputs/apk/debug/app-debug.apk
+   tools/gw.sh :app:assembleProva
+   adb -s IP:PORTA install -r app/build/outputs/apk/prova/app-prova.apk
    ```
+
+La prestazione si giudica solo con `prova`: sul TIMVISION Box si avvia in 1,1 secondi, la debug in circa 4.
+
+Debug e prova mostrano in basso un pannello con CPU, memoria, disegno e audio, scritto anche nel log (`adb logcat -s IcuDebug`). CH+, MENU o un tasto colorato segnano il momento in cui si nota un difetto.
 
 Finite le prove, spegni il debug sulla TV.
 
