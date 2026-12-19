@@ -96,7 +96,13 @@ test('party: host su TV, due giocatori, partita completa', async ({ browser }) =
   await host.reload();
   await expect(host.getByRole('heading', { name: 'Classifica' })).toBeVisible();
 
-  for (let round = 2; round < 5; round++) {
+  // Con l'autoplay la canzone successiva parte da sola; fermandolo si torna al pulsante.
+  await host.getByRole('button', { name: 'Attiva autoplay' }).click();
+  await expect(anna.getByText('Round 3 / 5')).toBeVisible({ timeout: 10_000 });
+  await host.getByRole('button', { name: 'Rivela subito' }).click();
+  await host.getByRole('button', { name: 'Ferma autoplay' }).click();
+
+  for (let round = 3; round < 5; round++) {
     await host.getByRole('button', { name: 'Prossima canzone' }).click();
     await expect(anna.getByText(`Round ${round + 1} / 5`)).toBeVisible();
     await host.getByRole('button', { name: 'Rivela subito' }).click();

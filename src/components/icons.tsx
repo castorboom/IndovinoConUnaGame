@@ -80,6 +80,12 @@ export const VolumeIcon = (p: P) => (
     <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07" />
   </Icon>
 );
+export const MutedIcon = (p: P) => (
+  <Icon {...p}>
+    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+    <path d="M22 9l-6 6M16 9l6 6" />
+  </Icon>
+);
 export const ThumbIcon = (p: P) => (
   <Icon {...p}>
     <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" />

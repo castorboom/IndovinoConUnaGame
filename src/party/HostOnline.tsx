@@ -3,6 +3,7 @@ import { buzz, START, TAP } from '../lib/haptics';
 import { remove, writeJSON } from '../lib/storage';
 import { isRecord } from '../lib/text';
 import { useHostAudio } from './audio';
+import { AUTOPLAY_SECONDS, saveAutoplay, useCountdown } from './autoplay';
 import { HostFrame, useScreenAudioSetting } from './HostFrame';
 import {
   isRound,
@@ -23,6 +24,7 @@ import {
   type Score,
   type ScreenSnapshot,
 } from './logic';
+import { musicFor, useMusic } from './music';
 import { usePlaylist } from './playlist';
 import { closeRoom, kickPlayer, publishFinal, publishReveal, resetRoom, sendAnswer, startQuestion, useRoomValue, useServerOffset } from './room';
 import { RoundPicker } from './RoundPicker';
@@ -45,6 +47,8 @@ export interface OnlineSave {
   plays: boolean;
   /** Tag scelti per la musica (almeno uno dei tag); vuoto o assente = tutto il catalogo. */
   tags?: string[];
+  /** Dopo la rivelazione si va avanti da soli. */
+  autoplay?: boolean;
 }
 
 export const ONLINE_KEY = 'icu:host:v1';
@@ -57,6 +61,7 @@ export function isOnlineSave(v: unknown): v is OnlineSave {
     typeof v.index === 'number' &&
     typeof v.phase === 'string' &&
     typeof v.plays === 'boolean' &&
+    (v.autoplay === undefined || typeof v.autoplay === 'boolean') &&
     (v.tags === undefined || (Array.isArray(v.tags) && v.tags.every((t) => typeof t === 'string'))) &&
     Array.isArray(v.rounds) &&
     v.rounds.every(isRound) &&
@@ -77,6 +82,7 @@ export default function HostOnline({ uid, initial, onExit }: { uid: string; init
   const [sent, setSent] = useState<{ roundId: string; choice: number } | null>(null);
   const [screenAudio, setScreenAudio] = useScreenAudioSetting();
   const audio = useHostAudio(!screenAudio);
+  const music = useMusic(screenAudio ? null : musicFor(save.phase));
   const revealedRef = useRef<string | null>(null);
 
   const { code } = save;
@@ -178,6 +184,12 @@ export default function HostOnline({ uid, initial, onExit }: { uid: string; init
     publishFinal(save.code, save.index, save.total).catch(() => setError(LOST));
   };
 
+  const countdown = useCountdown(save.autoplay && save.phase === 'reveal' ? roundId : null, next);
+  const setAutoplay = (on: boolean) => {
+    saveAutoplay(on);
+    setSave((s) => ({ ...s, autoplay: on }));
+  };
+
   const again = () => {
     audio.stop();
     revealedRef.current = null;
@@ -227,7 +239,7 @@ export default function HostOnline({ uid, initial, onExit }: { uid: string; init
 
   const big = 'btn btn-brand px-8! py-4! text-xl!';
   return (
-    <HostFrame snap={snap} wide projector={{ link, code, screenAudio, setScreenAudio, airplay: audio.airplay }} onClose={close}>
+    <HostFrame snap={snap} wide projector={{ link, code, screenAudio, setScreenAudio, airplay: audio.airplay }} music={music} onClose={close}>
       {(error ?? playlist.error) && (
         <div className="mb-4 flex items-center justify-center gap-4">
           <Notice>{error ?? playlist.error}</Notice>
@@ -275,14 +287,24 @@ export default function HostOnline({ uid, initial, onExit }: { uid: string; init
           </>
         )}
         {save.phase === 'reveal' && (
-          <button type="button" className={big} onClick={next} autoFocus>
-            {save.index + 1 < save.rounds.length ? 'Prossima canzone' : 'Classifica finale'}
-          </button>
+          <>
+            <button type="button" className="btn btn-muted" onClick={() => setAutoplay(!save.autoplay)}>
+              {save.autoplay ? 'Ferma autoplay' : 'Attiva autoplay'}
+            </button>
+            <button type="button" className={big} onClick={next} autoFocus>
+              {save.index + 1 < save.rounds.length ? 'Prossima canzone' : 'Classifica finale'}
+              {countdown !== null && <span className="tabular-nums"> · {countdown}</span>}
+            </button>
+          </>
         )}
         {save.phase === 'final' && (
           <>
             <RematchTags index={tagIndex} selected={nextTags} onChange={setNextTags} />
             <RoundPicker small value={clampRounds(rounds, most)} max={most} onChange={setRounds} />
+            <label className="flex cursor-pointer items-center justify-center gap-3">
+              <input type="checkbox" className="h-5 w-5 accent-brand" checked={save.autoplay === true} onChange={(e) => setAutoplay(e.target.checked)} />
+              Autoplay: dopo {AUTOPLAY_SECONDS} secondi parte la canzone successiva
+            </label>
             <button type="button" className={big} onClick={again} disabled={most < MIN_ROUNDS} autoFocus>
               Gioca ancora
             </button>
