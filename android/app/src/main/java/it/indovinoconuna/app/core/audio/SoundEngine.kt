@@ -3,20 +3,28 @@ package it.indovinoconuna.app.core.audio
 import android.content.Context
 import android.media.AudioTrack
 import android.os.Build
+import android.os.Handler
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioTrackProvider
+import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
+import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 
 /** Solo per il pannello delle build di debug. */
 internal var onPlayerCreated: ((ExoPlayer) -> Unit)? = null
@@ -50,6 +58,40 @@ internal interface SoundEngine {
  */
 @OptIn(UnstableApi::class)
 private class MainOutputRenderers(context: Context) : DefaultRenderersFactory(context) {
+    /**
+     * Un decodificatore nuovo per ogni canzone. Di serie Media3 lo riusa, ma quello AAC di Android, passando da un
+     * brano a certi altri, scarta pezzi del secondo per tutta la sua durata («substituting silence»): gracchia.
+     */
+    override fun buildAudioRenderers(
+        context: Context,
+        extensionRendererMode: Int,
+        mediaCodecSelector: MediaCodecSelector,
+        enableDecoderFallback: Boolean,
+        audioSink: AudioSink,
+        eventHandler: Handler,
+        eventListener: AudioRendererEventListener,
+        out: ArrayList<Renderer>,
+    ) {
+        out += object : MediaCodecAudioRenderer(
+            context,
+            codecAdapterFactory,
+            mediaCodecSelector,
+            enableDecoderFallback,
+            eventHandler,
+            eventListener,
+            audioSink,
+        ) {
+            override fun canReuseCodec(codecInfo: MediaCodecInfo, oldFormat: Format, newFormat: Format, sameStream: Boolean) =
+                DecoderReuseEvaluation(
+                    codecInfo.name,
+                    oldFormat,
+                    newFormat,
+                    DecoderReuseEvaluation.REUSE_RESULT_NO,
+                    DecoderReuseEvaluation.DISCARD_REASON_APP_OVERRIDE,
+                )
+        }
+    }
+
     override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink =
         DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(enableFloatOutput)

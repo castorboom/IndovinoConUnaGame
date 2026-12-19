@@ -34,6 +34,9 @@ const val CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 val ROUND_CHOICES: List<Int> = listOf(5, 10, 15, 30)
 const val MIN_ROUNDS = 5
 
+/** Con l'autoplay, secondi fra la rivelazione e la canzone successiva. */
+const val AUTOPLAY_SECONDS = 5
+
 /** Le regole del database non accettano stanze più lunghe. */
 const val MAX_ROUNDS = 50
 val AVATARS: List<String> =

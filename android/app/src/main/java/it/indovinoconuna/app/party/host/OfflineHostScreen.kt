@@ -84,7 +84,7 @@ internal fun OfflineHostScreen(host: OfflineHost, tags: StateFlow<TagIndex?>) {
         editing = open
     }
     if (editing && phase == Phase.Final) {
-        NextGameScreen(index, ui.next, host::setNext) { edit(false) }
+        NextGameScreen(index, ui.next, host::setNext, onDone = { edit(false) })
         return
     }
 

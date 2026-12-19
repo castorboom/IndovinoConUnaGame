@@ -27,6 +27,8 @@ data class OnlineSave(
      * lascerebbero cambiare risposta: dopo un riavvio dev'essere l'app a ricordarsela.
      */
     val choice: Int? = null,
+    /** Dopo la rivelazione si va avanti da soli. */
+    val autoplay: Boolean = false,
 ) {
     val round: Round? get() = rounds.getOrNull(index)
     val roundId: String get() = "r$index"
@@ -58,6 +60,7 @@ data class OfflineSave(
 
 internal const val ONLINE_KEY = "icu:host:v1"
 internal const val OFFLINE_KEY = "icu:presenter:v1"
+internal const val AUTOPLAY_KEY = "icu:autoplay"
 internal const val SCREEN_AUDIO_KEY = "icu:screen-audio"
 
 private fun playable(phase: Phase, round: Round?) =

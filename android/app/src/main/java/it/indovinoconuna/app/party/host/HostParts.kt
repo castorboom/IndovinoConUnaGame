@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import it.indovinoconuna.app.core.audio.KeepScreenOn
 import it.indovinoconuna.app.core.catalog.TagIndex
+import it.indovinoconuna.app.core.party.AUTOPLAY_SECONDS
 import it.indovinoconuna.app.core.model.ScreenSnapshot
 import it.indovinoconuna.app.party.music.RoundPicker
 import it.indovinoconuna.app.party.music.TagPicker
@@ -47,6 +48,7 @@ import it.indovinoconuna.app.ui.IndButton
 import it.indovinoconuna.app.ui.IndIconButton
 import it.indovinoconuna.app.ui.IndIcons
 import it.indovinoconuna.app.ui.IndScreen
+import it.indovinoconuna.app.ui.IndSwitchRow
 import it.indovinoconuna.app.ui.IndText
 import it.indovinoconuna.app.ui.LocalWindow
 import it.indovinoconuna.app.ui.Notice
@@ -312,14 +314,25 @@ internal fun musicWidth(index: TagIndex?): Dp =
 
 /** Musica e durata della partita successiva, in una pagina a parte: nella classifica finale non ci starebbero. */
 @Composable
-internal fun NextGameScreen(index: TagIndex, next: NextGame, onChange: (NextGame) -> Unit, onDone: () -> Unit) {
+internal fun NextGameScreen(
+    index: TagIndex,
+    next: NextGame,
+    onChange: (NextGame) -> Unit,
+    onDone: () -> Unit,
+    options: @Composable () -> Unit = {},
+) {
     IndScreen(onBack = onDone, maxWidth = musicWidth(index)) {
         PageTitle("Prossima partita")
         MusicForm(index, next.tags, { onChange(next.copy(tags = it)) }, next.rounds, { onChange(next.copy(rounds = it)) }) {
+            options()
             IndButton("Fatto", onDone, Modifier.fillMaxWidth().initialFocus(Unit), large = true)
         }
     }
 }
+
+@Composable
+internal fun AutoplayRow(on: Boolean, onChange: (Boolean) -> Unit) =
+    IndSwitchRow("Autoplay: dopo $AUTOPLAY_SECONDS secondi parte la canzone successiva", on, onChange)
 
 /** «10 canzoni · Anni 80, Rock» */
 internal fun nextSummary(index: TagIndex, next: NextGame): String =

@@ -85,6 +85,7 @@ private fun ModeChoice(uid: String?, onMode: (PartyMode) -> Unit, onRetry: () ->
 private fun GameForm(model: HostViewModel, form: SetupForm, mode: PartyMode) {
     val index by model.tagIndex.collectAsStateWithLifecycle()
     val last = remember(model) { model.lastTags }
+    val lastAutoplay = remember(model) { model.lastAutoplay }
     val music = musicChoice(form, index, last)
     val online = mode == PartyMode.Online
     val waiting = if (index == null) "Preparo il catalogo…" else null
@@ -98,6 +99,7 @@ private fun GameForm(model: HostViewModel, form: SetupForm, mode: PartyMode) {
             { rounds -> model.edit { it.copy(rounds = rounds) } },
         ) {
             if (online) {
+                AutoplayRow(form.autoplay ?: lastAutoplay) { on -> model.edit { it.copy(autoplay = on) } }
                 IndTextField(
                     form.name,
                     { name -> model.edit { it.copy(name = name) } },

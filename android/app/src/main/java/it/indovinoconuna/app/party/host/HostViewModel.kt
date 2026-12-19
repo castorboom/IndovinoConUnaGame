@@ -11,6 +11,8 @@ import it.indovinoconuna.app.core.party.ROUND_CHOICES
 import it.indovinoconuna.app.core.party.cleanName
 import it.indovinoconuna.app.core.rooms.HostCheck
 import it.indovinoconuna.app.core.rooms.RoomException
+import it.indovinoconuna.app.core.storage.read
+import it.indovinoconuna.app.core.storage.write
 import it.indovinoconuna.app.party.music.maxRounds
 import it.indovinoconuna.app.party.music.keepExisting
 import it.indovinoconuna.app.party.music.loadLastTags
@@ -45,6 +47,8 @@ data class SetupForm(
     val tags: List<String>? = null,
     val busy: Boolean = false,
     val error: String? = null,
+    /** null = non ancora toccato: vale l'ultima scelta. */
+    val autoplay: Boolean? = null,
 )
 
 /** Musica e durata calcolate dal modulo e dal catalogo. */
@@ -145,12 +149,15 @@ class HostViewModel(
         edit { it.copy(mode = mode, busy = false, error = null) }
     }
 
+    val lastAutoplay: Boolean get() = graph.store.read<Boolean>(AUTOPLAY_KEY) ?: false
+
     fun createOnline() {
         val uid = (_stage.value as? HostStage.Setup)?.uid ?: return
         val music = musicChoice(_form.value, _tags.value, lastTags)
         if (!guard.open || _form.value.busy || !music.ready) return
         edit { it.copy(busy = true, error = null) }
         val nick = cleanName(_form.value.name)
+        val autoplay = _form.value.autoplay ?: lastAutoplay
         val mine = ++attempt
         // Nell'appScope: uscendo a metà la stanza appena nata va comunque tolta.
         graph.appScope.launch {
@@ -169,7 +176,8 @@ class HostViewModel(
             edit { it.copy(busy = false, error = if (done) null else "Non riesco a creare la stanza. Riprova tra poco.") }
             if (done && room != null) {
                 remember(music)
-                openOnline(uid, OnlineSave(room, music.rounds, plays = nick.isNotEmpty(), tags = music.chosen()), resumed = false)
+                graph.store.write(AUTOPLAY_KEY, autoplay)
+                openOnline(uid, OnlineSave(room, music.rounds, plays = nick.isNotEmpty(), tags = music.chosen(), autoplay = autoplay), resumed = false)
             }
         }
     }

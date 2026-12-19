@@ -91,6 +91,40 @@ class OnlineHostTest {
     }
 
     @Test
+    fun `con l'autoplay si va avanti da soli, ma solo a schermata visibile`() = runTest {
+        val s = setup()
+        val host = playing(s, "anna")
+        host.onForeground()
+        host.setAutoplay(true)
+        host.revealNow()
+        assertEquals(5, host.ui.value.countdown)
+        pass(4_900)
+        assertEquals(Phase.Reveal, host.ui.value.save.phase)
+        pass(200)
+        assertEquals(Phase.Question, host.ui.value.save.phase)
+        assertEquals(1, host.ui.value.save.index)
+        assertNull(host.ui.value.countdown)
+
+        pass(500)
+        host.revealNow()
+        pass(2_000)
+        host.onBackground()
+        pass(20_000)
+        assertEquals(1, host.ui.value.save.index)
+        host.onForeground()
+        pass(5_100)
+        assertEquals(2, host.ui.value.save.index)
+
+        pass(500)
+        host.revealNow()
+        pass(2_000)
+        host.setAutoplay(false)
+        pass(20_000)
+        assertEquals(Phase.Reveal, host.ui.value.save.phase)
+        assertEquals(2, host.ui.value.save.index)
+    }
+
+    @Test
     fun `tempo scaduto e bottone insieme danno una sola rivelazione`() = runTest {
         val s = setup()
         val host = playing(s, "anna", "luca")

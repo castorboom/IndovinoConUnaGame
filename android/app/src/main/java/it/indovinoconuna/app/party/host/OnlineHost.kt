@@ -12,6 +12,7 @@ import it.indovinoconuna.app.core.model.RoomState
 import it.indovinoconuna.app.core.model.Round
 import it.indovinoconuna.app.core.model.ScreenAudio
 import it.indovinoconuna.app.core.model.ScreenSnapshot
+import it.indovinoconuna.app.core.party.AUTOPLAY_SECONDS
 import it.indovinoconuna.app.core.party.ROUND_MS
 import it.indovinoconuna.app.core.party.encodeSnapshot
 import it.indovinoconuna.app.core.party.ranking
@@ -45,6 +46,8 @@ data class OnlineUi(
     val playlist: PlaylistStatus = PlaylistStatus(),
     val error: String? = null,
     val next: NextGame,
+    /** Secondi che mancano alla prossima canzone, con l'autoplay. */
+    val countdown: Int? = null,
 ) {
     val answered: Int get() = players.orEmpty().keys.count { it in answers.orEmpty() }
     val everyone: Boolean get() = save.phase == Phase.Question && !players.isNullOrEmpty() && answered == players.size
@@ -112,6 +115,8 @@ class OnlineHost(
     private var closed = false
     private var watching: Job? = null
     private var hurry: Job? = null
+    private var auto: Job? = null
+    private var visible = false
 
     init {
         audio.setLocal(!_ui.value.screenAudio)
@@ -152,10 +157,40 @@ class OnlineHost(
     }
 
     fun next() {
-        if (!guard.open || save.phase != Phase.Reveal) return
+        if (guard.open) advance()
+    }
+
+    private fun advance() {
+        if (save.phase != Phase.Reveal) return
         if (save.hasNext) return beginRound(save.index + 1)
         audio.stop()
         goTo(save.copy(phase = Phase.Final))
+    }
+
+    fun setAutoplay(on: Boolean) {
+        graph.store.write(AUTOPLAY_KEY, on)
+        change(save.copy(autoplay = on))
+        schedule()
+    }
+
+    /** Conto alla rovescia dell'autoplay: solo a schermata visibile, o la partita andrebbe avanti da sola. */
+    private fun schedule() {
+        auto?.cancel()
+        edit { it.copy(countdown = null) }
+        if (!visible || !save.autoplay || save.phase != Phase.Reveal) return
+        auto = scope.launch {
+            for (left in AUTOPLAY_SECONDS downTo 1) {
+                edit { it.copy(countdown = left) }
+                delay(1000)
+            }
+            // advance() annulla questo lavoro: deve finire fuori da qui.
+            scope.launch { advance() }
+        }
+    }
+
+    fun onForeground() {
+        visible = true
+        schedule()
     }
 
     /** L'host che gioca risponde come tutti, una volta sola. */
@@ -187,7 +222,7 @@ class OnlineHost(
         audio.stop()
         if (index.tags.isNotEmpty()) saveLastTags(graph.store, next.tags)
         val total = next.total(index)
-        goTo(OnlineSave(save.code, total, plays = save.plays, tags = next.tags))
+        goTo(OnlineSave(save.code, total, plays = save.plays, tags = next.tags, autoplay = save.autoplay))
         playlist.load(total, next.tags)
     }
 
@@ -216,6 +251,8 @@ class OnlineHost(
 
     /** In background tace questo dispositivo; se suona lo Schermo, la partita continua a sentirsi lì. */
     fun onBackground() {
+        visible = false
+        schedule()
         if (!_ui.value.screenAudio) audio.stop()
     }
 
@@ -324,6 +361,7 @@ class OnlineHost(
         checked = true
         change(next)
         edit { it.copy(error = null) }
+        schedule()
         publish()
     }
 
