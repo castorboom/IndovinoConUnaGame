@@ -16,6 +16,8 @@ import it.indovinoconuna.app.core.catalog.CatalogRepository
 import it.indovinoconuna.app.core.catalog.DefaultCatalogRepository
 import it.indovinoconuna.app.core.catalog.ItunesSource
 import it.indovinoconuna.app.core.catalog.PublishedSource
+import it.indovinoconuna.app.core.nearby.Nearby
+import it.indovinoconuna.app.core.nearby.NoNearby
 import it.indovinoconuna.app.core.net.OkHttpJson
 import it.indovinoconuna.app.core.rooms.FirebaseConfig
 import it.indovinoconuna.app.core.rooms.FirebaseRoomRepository
@@ -38,6 +40,7 @@ interface AppGraph {
     val rooms: RoomRepository
     val catalog: CatalogRepository
     val stats: StatsReporter
+    val nearby: Nearby
 
     /** Per le scritture che devono sopravvivere alla schermata (uscire, chiudere la stanza). Un errore qui non chiude l'app. */
     val appScope: CoroutineScope
@@ -103,6 +106,8 @@ class DefaultAppGraph(private val context: Context) : AppGraph {
     override val stats: StatsReporter by lazy {
         if (BuildConfig.STATS) HttpStatsReporter(firebase.databaseUrl, http, appScope) else NoStats
     }
+
+    override val nearby: Nearby = NoNearby
 
     override fun now(): Long = System.currentTimeMillis()
 

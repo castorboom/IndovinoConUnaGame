@@ -1,5 +1,8 @@
 package it.indovinoconuna.app.testing
 
+import kotlinx.coroutines.awaitCancellation
+import it.indovinoconuna.app.core.nearby.NearbyGame
+import it.indovinoconuna.app.core.nearby.Nearby
 import it.indovinoconuna.app.AppConfig
 import it.indovinoconuna.app.AppGraph
 import it.indovinoconuna.app.core.audio.ClipPlayer
@@ -373,6 +376,23 @@ class FakeHttp(var respond: suspend (HttpUrl) -> HttpResult) : HttpJson {
 }
 
 /** Grafo completo, senza rete né Firebase. */
+class FakeNearby : Nearby {
+    val found = MutableStateFlow<List<NearbyGame>>(emptyList())
+
+    /** Codice annunciato in questo momento. */
+    var advertised: String? = null
+
+    override fun games() = found
+    override suspend fun advertise(code: String) {
+        advertised = code
+        try {
+            awaitCancellation()
+        } finally {
+            advertised = null
+        }
+    }
+}
+
 class FakeGraph(override val appScope: CoroutineScope, private val clock: () -> Long) : AppGraph {
     /** Su tempo virtuale: `now()` è il tempo di [scope] più [EPOCH]. */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -383,6 +403,7 @@ class FakeGraph(override val appScope: CoroutineScope, private val clock: () -> 
     override val rooms = FakeRooms(::now)
     override val catalog = FakeCatalog()
     override val stats = FakeStats()
+    override val nearby = FakeNearby()
 
     /** Gli stessi oggetti dati alle schermate. */
     val hostAudio = FakeHostAudio()

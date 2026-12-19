@@ -24,6 +24,7 @@ import it.indovinoconuna.app.core.audio.backgroundMusic
 import it.indovinoconuna.app.core.audio.musicFor
 import it.indovinoconuna.app.core.catalog.TagIndex
 import it.indovinoconuna.app.core.model.Phase
+import it.indovinoconuna.app.party.join.AdvertiseGame
 import it.indovinoconuna.app.party.stage.StageView
 import it.indovinoconuna.app.ui.ButtonKind
 import it.indovinoconuna.app.ui.Ind
@@ -52,6 +53,7 @@ internal fun OnlineHostScreen(host: OnlineHost, tags: StateFlow<TagIndex?>) {
     val toggleMusic = backgroundMusic(music)
     MediaKeys { if (music != null) toggleMusic() else host.toggleAudio() }
     StopOnBackground(host::onBackground)
+    AdvertiseGame(save.code.takeIf { phase == Phase.Lobby })
     LifecycleEventEffect(Lifecycle.Event.ON_START) { host.onForeground() }
 
     val edit = { open: Boolean ->
