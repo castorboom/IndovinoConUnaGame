@@ -6,6 +6,7 @@ import { usePath } from './lib/router';
 const Party = lazy(() => import('./party/Party'));
 // Il backoffice non pesa mai sul gioco: si scarica solo aprendo /admin.
 const Admin = lazy(() => import('./admin/Admin'));
+const Privacy = lazy(() => import('./Privacy'));
 
 export default function App() {
   const path = usePath();
@@ -20,6 +21,13 @@ export default function App() {
     return (
       <Suspense fallback={<p className="m-6 text-center">Caricamento…</p>}>
         <Party path={path} />
+      </Suspense>
+    );
+  }
+  if (path === '/privacy' || path === '/privacy/') {
+    return (
+      <Suspense fallback={<p className="m-6 text-center">Caricamento…</p>}>
+        <Privacy />
       </Suspense>
     );
   }

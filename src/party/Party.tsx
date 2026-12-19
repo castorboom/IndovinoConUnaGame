@@ -49,6 +49,11 @@ function Landing() {
         Suggerimento: aggiungi l'app alla schermata Home (su iPad: Condividi → «Aggiungi alla schermata Home») per
         giocare a tutto schermo.
       </p>
+      <p className="mt-4 text-center text-sm text-line">
+        <Link href="/privacy" className="underline">
+          Informativa sulla privacy
+        </Link>
+      </p>
     </Screen>
   );
 }
