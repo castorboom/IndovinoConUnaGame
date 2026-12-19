@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { buzz, START, TAP } from '../lib/haptics';
 import { remove, writeJSON } from '../lib/storage';
 import { isRecord } from '../lib/text';
 import { useHostAudio } from './audio';
@@ -10,7 +11,7 @@ import {
   parseScore,
   parseState,
   ranking,
-  ROUND_CHOICES,
+  MIN_ROUNDS,
   ROUND_MS,
   scoreRound,
   toScreenPlayers,
@@ -24,12 +25,13 @@ import {
 } from './logic';
 import { usePlaylist } from './playlist';
 import { closeRoom, kickPlayer, publishFinal, publishReveal, resetRoom, sendAnswer, startQuestion, useRoomValue, useServerOffset } from './room';
+import { RoundPicker } from './RoundPicker';
 import { useScreenPublisher } from './screenLink';
 import { ScreenView } from './ScreenView';
 import { Notice } from './ui';
 import { useWakeLock } from './useWakeLock';
 import { recordStats } from '../lib/stats';
-import { allowedRounds, RematchTags, saveLastTags, useGameTags } from './TagPicker';
+import { clampRounds, maxRounds, RematchTags, saveLastTags, useGameTags } from './TagPicker';
 
 /** Stato della partita online: vive solo sul dispositivo dell'host (risposte esatte comprese). */
 export interface OnlineSave {
@@ -71,7 +73,7 @@ export default function HostOnline({ uid, initial, onExit }: { uid: string; init
   const [rounds, setRounds] = useState<number>(initial.total);
   const { index: tagIndex } = useGameTags();
   const [nextTags, setNextTags] = useState<string[]>(initial.tags ?? []);
-  const nextAllowed = allowedRounds(tagIndex, nextTags);
+  const most = maxRounds(tagIndex, nextTags);
   const [sent, setSent] = useState<{ roundId: string; choice: number } | null>(null);
   const [screenAudio, setScreenAudio] = useScreenAudioSetting();
   const audio = useHostAudio(!screenAudio);
@@ -109,6 +111,7 @@ export default function HostOnline({ uid, initial, onExit }: { uid: string; init
     if (!round) return;
     // Va chiamato subito, dentro il gesto dell'utente (regole di autoplay di Safari/TV).
     audio.play(round.track.previewUrl, ROUND_MS / 1000);
+    if (base.plays) buzz(START);
     setError(null);
     setSent(null);
     setSave({ ...base, index, phase: 'question' });
@@ -178,7 +181,7 @@ export default function HostOnline({ uid, initial, onExit }: { uid: string; init
   const again = () => {
     audio.stop();
     revealedRef.current = null;
-    const total = nextAllowed.includes(rounds) ? rounds : (nextAllowed[nextAllowed.length - 1] ?? rounds);
+    const total = clampRounds(rounds, most);
     if (tagIndex.tags.length) saveLastTags(nextTags);
     setSave({ ...save, rounds: [], total, index: 0, phase: 'lobby', scores: {}, tags: nextTags });
     resetRoom(save.code, total).catch(() => setError(LOST));
@@ -216,6 +219,7 @@ export default function HostOnline({ uid, initial, onExit }: { uid: string; init
   const pick =
     save.plays && asking && mine === null
       ? (choice: number) => {
+          buzz(TAP);
           setSent({ roundId, choice });
           sendAnswer(code, roundId, uid, choice).catch(() => undefined);
         }
@@ -278,22 +282,8 @@ export default function HostOnline({ uid, initial, onExit }: { uid: string; init
         {save.phase === 'final' && (
           <>
             <RematchTags index={tagIndex} selected={nextTags} onChange={setNextTags} />
-            <span className="flex items-center gap-2">
-              {ROUND_CHOICES.map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  aria-pressed={n === rounds}
-                  aria-label={`${n} canzoni`}
-                  disabled={!nextAllowed.includes(n)}
-                  onClick={() => setRounds(n)}
-                  className={`h-12 w-12 cursor-pointer rounded-xl font-black disabled:cursor-not-allowed disabled:opacity-35 ${n === rounds ? 'bg-acqua text-on-acqua ring-2 ring-ink' : 'bg-surface'}`}
-                >
-                  {n}
-                </button>
-              ))}
-            </span>
-            <button type="button" className={big} onClick={again} disabled={tagIndex.tags.length > 0 && !nextAllowed.length} autoFocus>
+            <RoundPicker small value={clampRounds(rounds, most)} max={most} onChange={setRounds} />
+            <button type="button" className={big} onClick={again} disabled={most < MIN_ROUNDS} autoFocus>
               Gioca ancora
             </button>
             <button type="button" className="btn btn-muted py-4!" onClick={close}>
