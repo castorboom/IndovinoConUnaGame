@@ -1,5 +1,6 @@
 import { Modal } from '../components/Modal';
 import { NoteIcon, ThumbIcon, VolumeIcon } from '../components/icons';
+import { Link } from '../lib/router';
 import { MAX_GUESSES, type Stats } from './game';
 
 export type ModalName = 'howto' | 'stats' | 'about' | 'thanks';
@@ -116,6 +117,11 @@ export function About({ onClose }: { onClose: () => void }) {
         <a href="https://github.com/castorboom" target="_blank" rel="noopener noreferrer" className="underline">
           Loris Castorani @ GitHub.com
         </a>
+      </p>
+      <p className="mt-3 text-xs text-line">
+        <Link href="/privacy" className="underline">
+          Informativa sulla privacy
+        </Link>
       </p>
     </Modal>
   );
