@@ -4,9 +4,10 @@ import { readJSON, remove } from '../lib/storage';
 import { firebaseConfigured } from './firebase';
 import HostOffline, { isOfflineSave, OFFLINE_KEY, PlayerEditor, type OfflinePlayer, type OfflineSave } from './HostOffline';
 import HostOnline, { isOnlineSave, ONLINE_KEY, type OnlineSave } from './HostOnline';
-import { AVATARS, cleanName, ROUND_CHOICES, type PartyMode } from './logic';
+import { AVATARS, cleanName, MIN_ROUNDS, ROUND_CHOICES, type PartyMode } from './logic';
 import { createRoom, isHostOf, joinRoom, signIn } from './room';
-import { allowedRounds, keepExisting, loadLastTags, saveLastTags, TagPicker, useGameTags } from './TagPicker';
+import { RoundPicker } from './RoundPicker';
+import { clampRounds, keepExisting, loadLastTags, maxRounds, saveLastTags, TagPicker, useGameTags } from './TagPicker';
 import { Notice, Screen } from './ui';
 
 type Session = { mode: 'online'; save: OnlineSave } | { mode: 'offline'; save: OfflineSave };
@@ -23,9 +24,9 @@ function Setup({ uid, onStart }: { uid: string | null; onStart: (session: Sessio
   // Si parte dall'ultima scelta, se quei tag esistono ancora nel catalogo.
   const tags = pickedTags ?? keepExisting(loadLastTags(), tagIndex.tags);
   const usesTags = tagIndex.tags.length > 0;
-  const allowed = allowedRounds(tagIndex, tags);
-  const effectiveRounds = allowed.includes(rounds) ? rounds : (allowed[allowed.length - 1] ?? ROUND_CHOICES[0]);
-  const canStart = tagsReady && allowed.length > 0;
+  const most = maxRounds(tagIndex, tags);
+  const effectiveRounds = clampRounds(rounds, most);
+  const canStart = tagsReady && most >= MIN_ROUNDS;
   const remember = () => usesTags && saveLastTags(tags);
 
   const createOnline = async () => {
@@ -51,27 +52,14 @@ function Setup({ uid, onStart }: { uid: string | null; onStart: (session: Sessio
   const roundsPicker = (
     <fieldset>
       <legend className="mb-3 text-center text-sm font-semibold tracking-widest text-line uppercase">Quante canzoni?</legend>
-      <div className="flex justify-center gap-3">
-        {ROUND_CHOICES.map((n) => (
-          <button
-            key={n}
-            type="button"
-            aria-pressed={n === effectiveRounds}
-            disabled={usesTags && !allowed.includes(n)}
-            onClick={() => setRounds(n)}
-            className={`h-16 w-16 cursor-pointer rounded-2xl text-2xl font-black disabled:cursor-not-allowed disabled:opacity-35 ${n === effectiveRounds ? 'bg-acqua text-on-acqua ring-2 ring-ink' : 'bg-surface'}`}
-          >
-            {n}
-          </button>
-        ))}
-      </div>
-      {usesTags && allowed.length < ROUND_CHOICES.length && (
+      <RoundPicker value={effectiveRounds} max={most} onChange={setRounds} />
+      {usesTags && most < 30 && (
         <p className="mt-3 text-center text-sm text-corallo">
           {tags.length
-            ? allowed.length
-              ? `Con questi album ci sono ${tagIndex.count(tags)} brani: al massimo ${allowed[allowed.length - 1]} canzoni per partita.`
+            ? most >= MIN_ROUNDS
+              ? `Con questi album ci sono ${tagIndex.count(tags)} brani: al massimo ${most} canzoni per partita.`
               : `Con questi tag ci sono solo ${tagIndex.count(tags)} brani: aggiungi altri album.`
-            : `Nel catalogo ci sono ${tagIndex.total} brani: al massimo ${allowed[allowed.length - 1] ?? 0} canzoni per partita.`}
+            : `Nel catalogo ci sono ${tagIndex.total} brani: ${most >= MIN_ROUNDS ? `al massimo ${most} canzoni per partita` : `ne servono almeno ${MIN_ROUNDS}`}.`}
         </p>
       )}
     </fieldset>

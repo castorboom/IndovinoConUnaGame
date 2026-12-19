@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { CheckIcon, NoteIcon } from '../components/icons';
 import { gameTags, type GameTag, type TagIndex } from '../lib/catalog';
 import { readJSON, writeJSON } from '../lib/storage';
-import { ROUND_CHOICES } from './logic';
+import { MAX_ROUNDS, MIN_ROUNDS } from './logic';
 
 const LAST_TAGS_KEY = 'icu:party-tags:v1';
 const isStringList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
@@ -40,12 +40,14 @@ export function keepExisting(selected: readonly string[], tags: readonly GameTag
   return selected.filter((s) => tags.some((t) => t.name === s));
 }
 
-/** Numeri di canzoni consentiti con i tag scelti (servono abbastanza brani); nessun tag = tutto il catalogo. */
-export function allowedRounds(index: TagIndex, selected: readonly string[]): number[] {
-  if (!index.tags.length) return [...ROUND_CHOICES];
-  const count = selected.length ? index.count(selected) : index.total;
-  return ROUND_CHOICES.filter((n) => n <= count);
+/** Quante canzoni al massimo con i tag scelti (servono abbastanza brani); nessun tag = tutto il catalogo. */
+export function maxRounds(index: TagIndex, selected: readonly string[]): number {
+  if (!index.tags.length) return MAX_ROUNDS;
+  return Math.min(selected.length ? index.count(selected) : index.total, MAX_ROUNDS);
 }
+
+/** La scelta fatta, o il massimo permesso dagli album. */
+export const clampRounds = (wanted: number, max: number): number => Math.max(Math.min(wanted, max), MIN_ROUNDS);
 
 const years = (t: GameTag) => (t.from && t.to ? (t.from === t.to ? ` · ${t.from}` : ` · ${t.from}–${t.to}`) : '');
 /** Card mostrate prima di «Mostra tutti» (4 righe da 3 su telefono, 3 da 4 su tablet). */

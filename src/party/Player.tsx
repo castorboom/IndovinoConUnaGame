@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { buzz, START, TAP } from '../lib/haptics';
 import { navigate } from '../lib/router';
 import { readJSON, remove, writeJSON } from '../lib/storage';
 import { isRecord } from '../lib/text';
@@ -142,6 +143,12 @@ function Game({ uid, session, onLeave }: { uid: string; session: Session; onLeav
   const choice = sent && sent.roundId === roundId ? sent.choice : (saved?.choice ?? null);
   const rank = ranking(players ?? {}, scores ?? {}).find((r) => r.uid === uid);
 
+  // Escono le risposte e parte il tempo: una vibrazione avvisa chi sta guardando la TV.
+  const asking = state?.phase === 'question' ? roundId : null;
+  useEffect(() => {
+    if (asking) buzz(START);
+  }, [asking]);
+
   const header = (
     <header className="flex items-center justify-between gap-3 border-b border-edge-strong px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
       <span className="flex min-w-0 items-center gap-2 text-lg font-bold">
@@ -216,6 +223,7 @@ function Game({ uid, session, onLeave }: { uid: string; session: Session; onLeav
                 deal
                 className="h-full"
                 onClick={() => {
+                  buzz(TAP);
                   setSent({ roundId, choice: i });
                   sendAnswer(code, roundId, uid, i).catch(() => {
                     /* round già chiuso o risposta già inviata: vale ciò che ha il server */

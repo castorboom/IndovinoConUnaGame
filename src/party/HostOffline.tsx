@@ -8,7 +8,7 @@ import {
   AVATARS,
   cleanName,
   isRound,
-  ROUND_CHOICES,
+  MIN_ROUNDS,
   stepPoints,
   stepSeconds,
   STEPS,
@@ -19,12 +19,13 @@ import {
 } from './logic';
 import { usePlaylist } from './playlist';
 import { closeRoom, createRoom, signIn } from './room';
+import { RoundPicker } from './RoundPicker';
 import { useScreenPublisher } from './screenLink';
 import { Leaderboard } from './ScreenView';
 import { Notice } from './ui';
 import { useWakeLock } from './useWakeLock';
 import { recordStats } from '../lib/stats';
-import { allowedRounds, RematchTags, saveLastTags, useGameTags } from './TagPicker';
+import { clampRounds, maxRounds, RematchTags, saveLastTags, useGameTags } from './TagPicker';
 
 export interface OfflinePlayer {
   id: string;
@@ -143,7 +144,7 @@ export default function HostOffline({ initial, onExit }: { initial: OfflineSave;
   const [rounds, setRounds] = useState<number>(initial.total);
   const { index: tagIndex } = useGameTags();
   const [nextTags, setNextTags] = useState<string[]>(initial.tags ?? []);
-  const nextAllowed = allowedRounds(tagIndex, nextTags);
+  const most = maxRounds(tagIndex, nextTags);
   const [showAnswer, setShowAnswer] = useState(false);
   const [screenAudio, setScreenAudio] = useScreenAudioSetting();
   const audio = useHostAudio(!screenAudio);
@@ -224,7 +225,7 @@ export default function HostOffline({ initial, onExit }: { initial: OfflineSave;
 
   const again = () => {
     audio.stop();
-    const total = nextAllowed.includes(rounds) ? rounds : (nextAllowed[nextAllowed.length - 1] ?? rounds);
+    const total = clampRounds(rounds, most);
     if (tagIndex.tags.length) saveLastTags(nextTags);
     setSave({
       ...save,
@@ -412,23 +413,8 @@ export default function HostOffline({ initial, onExit }: { initial: OfflineSave;
           <h2 className="ind-anim-stamp text-center text-3xl font-extrabold">Classifica finale</h2>
           <Leaderboard rows={rows} showDelta={false} limit={MAX_OFFLINE_PLAYERS} />
           <RematchTags index={tagIndex} selected={nextTags} onChange={setNextTags} />
-          <fieldset className="flex items-center justify-center gap-2">
-            <legend className="sr-only">Quante canzoni?</legend>
-            {ROUND_CHOICES.map((n) => (
-              <button
-                key={n}
-                type="button"
-                aria-pressed={n === rounds}
-                aria-label={`${n} canzoni`}
-                disabled={!nextAllowed.includes(n)}
-                onClick={() => setRounds(n)}
-                className={`h-12 w-12 cursor-pointer rounded-xl font-black disabled:cursor-not-allowed disabled:opacity-35 ${n === rounds ? 'bg-acqua text-on-acqua ring-2 ring-ink' : 'bg-surface'}`}
-              >
-                {n}
-              </button>
-            ))}
-          </fieldset>
-          <button type="button" className={big} onClick={again} disabled={tagIndex.tags.length > 0 && !nextAllowed.length}>
+          <RoundPicker small value={clampRounds(rounds, most)} max={most} onChange={setRounds} />
+          <button type="button" className={big} onClick={again} disabled={most < MIN_ROUNDS}>
             Gioca ancora
           </button>
           <button type="button" className="btn btn-muted w-full" onClick={close}>
