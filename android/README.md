@@ -38,6 +38,8 @@ tools/gw.sh :app:assembleRelease                  # ridotta con R8, non firmata
 
 Gli APK finiscono in `app/build/outputs/apk`. `tools/gw.sh` fa girare una sola build alla volta: se viene interrotto può restare la cartella `.gradle-agent-lock`, da togliere a mano dopo aver controllato che nessun Gradle sia in corso.
 
+Per Google Play: `tools/gw.sh :app:bundleRelease`, che lascia il pacchetto in `app/build/outputs/bundle/release`. La firma si legge da `keystore.properties` (fuori da git) con `storeFile`, `storePassword`, `keyAlias` e `keyPassword`; senza, il pacchetto non è firmato. A ogni caricamento va aumentato `versionCode`.
+
 ## Con quale Firebase parla
 
 | Build | Firebase | Indirizzo nei QR |
@@ -121,7 +123,7 @@ Accanto a ogni immagine c'è un file di testo con l'elemento a fuoco e i testi t
 - **Prove su telefoni e tablet veri**: partite vicine fra dispositivi diversi, scansione del QR, vibrazione, tastiera, rotazione, audio, TalkBack. Finora solo test sulla JVM.
 - **Link diretti**: l'app dichiara `/party/play` e `/party/screen`, ma da Android 12 i link si aprono nel browser finché sul sito non c'è `.well-known/assetlinks.json` col pacchetto `it.indovinoconuna.app` e lo SHA-256 del certificato di firma (quello di Play App Signing, se si pubblica su Play). Sulla TV un link `/party/play` porta alla Home.
 - **targetSdk 37**: servirà il permesso `ACCESS_LOCAL_NETWORK`, da chiedere durante l'uso, per le partite vicine.
-- **Pubblicazione**: chiave di firma, account Play, immagini per lo store.
+- **Pubblicazione**: testi, immagini e risposte per la Play Console sono in [`store/`](store/scheda-google-play.md), con ciò che manca prima della produzione.
 - **Firebase**: l'app è registrata e usa la propria chiave (`ANDROID_FIREBASE_*` nel `.env`). Resta da limitarla al pacchetto e allo SHA-1 della firma in Google Cloud.
 - **Prove su un box vero**: animazioni, audio, tastiera, margini dello schermo.
 

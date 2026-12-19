@@ -1,4 +1,5 @@
 import com.android.build.api.variant.BuildConfigField
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -28,6 +29,11 @@ val emulatorHost: Provider<String> = providers.gradleProperty("emulatorHost").or
 val localSite: Provider<String> = providers.gradleProperty("publicUrl").orElse(emulatorHost.map { "http://$it:5173" })
 val prodFirebase = providers.gradleProperty("firebase").orNull == "prod"
 
+// Firma per Google Play: file e password stanno fuori dal progetto. Senza, la release resta non firmata.
+val signing = Properties().apply {
+    providers.fileContents(rootProject.layout.projectDirectory.file("keystore.properties")).asText.orNull?.let { load(it.reader()) }
+}
+
 android {
     namespace = "it.indovinoconuna.app"
     compileSdk = 37
@@ -39,8 +45,19 @@ android {
         versionCode = 1
         versionName = "1.0.0"
     }
+    signingConfigs {
+        if (!signing.isEmpty) {
+            create("play") {
+                storeFile = file(signing.getProperty("storeFile"))
+                storePassword = signing.getProperty("storePassword")
+                keyAlias = signing.getProperty("keyAlias")
+                keyPassword = signing.getProperty("keyPassword")
+            }
+        }
+    }
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("play")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

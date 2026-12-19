@@ -12,6 +12,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import it.indovinoconuna.app.BuildConfig
+import it.indovinoconuna.app.LocalAppGraph
 import it.indovinoconuna.app.R
 import it.indovinoconuna.app.nav.AppNavigator
 import it.indovinoconuna.app.ui.Ind
@@ -51,6 +52,12 @@ internal fun AboutDialog(nav: AppNavigator, onClose: () -> Unit) {
             type.body,
             color = muted,
         )
+        val config = LocalAppGraph.current.config
+        if (nav.canOpenLinks) {
+            IndTextButton("Informativa sulla privacy", { nav.openUrl("${config.publicUrl}/privacy") }, Modifier.fillMaxWidth())
+        } else {
+            IndText("Privacy: ${config.publicHost}/privacy", type.body)
+        }
         IndText("Sviluppatori: Loris Castorani @ GitHub.com", type.caption, color = muted)
         IndText("Versione ${BuildConfig.VERSION_NAME}", type.caption, color = muted)
     }
