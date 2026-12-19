@@ -57,6 +57,20 @@ describe('punteggi', () => {
 
 describe('buildRounds', () => {
   const pools = [pool('Elisa', 0), pool('Nek', 100), pool('Giorgia', 200), pool('Arisa', 300)];
+  it('le alternative sono nella lingua della canzone, finché bastano', () => {
+    const italian = ['Il cielo', 'La notte di San Lorenzo', 'Amore mio', 'Una strada', 'Vorrei', 'Le parole'].map((t, i) => track(i + 1, `Italiano ${i}`, t));
+    const foreign = ['The Night', 'Like You Do', 'Into the Fire', 'What a World', 'My Heart'].map((t, i) => track(i + 50, `Straniero ${i}`, t));
+    const titles = new Set(foreign.map((t) => t.title));
+    const isForeign = (label: string) => [...titles].some((t) => label.endsWith(t));
+    for (const r of buildRounds([...italian, ...foreign].map((t) => [t]), 11, seeded('lingua'))) {
+      const kinds = new Set(r.options.map(isForeign));
+      expect(kinds.size).toBe(1);
+    }
+    // Una sola straniera: si completa con quello che c'è.
+    const [round] = buildRounds([[foreign[0]!]], 1, seeded('poche'), italian);
+    expect(round?.options).toHaveLength(4);
+  });
+
   it('crea round con quattro opzioni distinte e senza ripetere brani', () => {
     const rounds = buildRounds(pools, 10, seeded('test'));
     expect(rounds).toHaveLength(10);
